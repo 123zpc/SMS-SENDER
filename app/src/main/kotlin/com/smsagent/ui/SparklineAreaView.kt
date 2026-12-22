@@ -14,8 +14,8 @@ import android.view.View
 import android.view.animation.DecelerateInterpolator
 
 /**
- * Lightweight native Canvas smooth wave area chart (zero third-party dependencies).
- * Animates a left-to-right clip reveal on entry and adapts gracefully to empty data.
+ * Light-canvas smooth blue/indigo area chart (zero third-party dependencies).
+ * Hides the fake empty baseline wave when no forwards exist yet; shows a clean subtle dot/axis instead.
  */
 class SparklineAreaView @JvmOverloads constructor(
     context: Context,
@@ -23,7 +23,7 @@ class SparklineAreaView @JvmOverloads constructor(
     defStyleAttr: Int = 0,
 ) : View(context, attrs, defStyleAttr) {
 
-    private var dataPoints: List<Float> = listOf(0.1f, 0.25f, 0.18f, 0.42f, 0.35f, 0.58f, 0.48f, 0.72f)
+    private var dataPoints: List<Float> = emptyList()
     private var hasRealData: Boolean = false
     private var revealProgress: Float = 1f
     private var revealAnimator: ValueAnimator? = null
@@ -32,14 +32,6 @@ class SparklineAreaView @JvmOverloads constructor(
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
-        color = Color.parseColor("#60A5FA")
-    }
-
-    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-        strokeJoin = Paint.Join.ROUND
-        color = Color.parseColor("#5560A5FA")
     }
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -48,17 +40,17 @@ class SparklineAreaView @JvmOverloads constructor(
 
     private val baselinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        color = Color.parseColor("#1A8E9DB5")
+        color = Color.parseColor("#140F172A")
     }
 
     private val dotHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = Color.parseColor("#4460A5FA")
+        color = Color.parseColor("#2A2563EB")
     }
 
     private val dotCorePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = Color.parseColor("#E0F2FE")
+        color = Color.parseColor("#2563EB")
     }
 
     private val linePath = Path()
@@ -68,20 +60,18 @@ class SparklineAreaView @JvmOverloads constructor(
     init {
         val density = resources.displayMetrics.density
         strokePaint.strokeWidth = 2.2f * density
-        glowPaint.strokeWidth = 7f * density
         baselinePaint.strokeWidth = 0.8f * density
     }
 
     fun setData(values: List<Int>, animate: Boolean = true) {
         val maxVal = values.maxOrNull() ?: 0
-        hasRealData = maxVal > 0
-        dataPoints = if (values.size >= 2 && maxVal > 0) {
+        hasRealData = values.size >= 2 && maxVal > 0
+        dataPoints = if (hasRealData) {
             values.map { it.toFloat() / maxVal.toFloat() }
         } else {
-            // Subtle calm baseline wave when no forwards recorded yet
-            listOf(0.08f, 0.14f, 0.10f, 0.16f, 0.12f, 0.18f, 0.14f, 0.16f)
+            emptyList()
         }
-        if (animate) {
+        if (hasRealData && animate) {
             animateIn()
         } else {
             revealProgress = 1f
@@ -90,6 +80,11 @@ class SparklineAreaView @JvmOverloads constructor(
     }
 
     fun animateIn() {
+        if (!hasRealData) {
+            revealProgress = 1f
+            invalidate()
+            return
+        }
         revealAnimator?.cancel()
         if (!MotionUtils.isAnimationEnabled()) {
             revealProgress = 1f
@@ -98,7 +93,7 @@ class SparklineAreaView @JvmOverloads constructor(
         }
         revealProgress = 0f
         revealAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 680L
+            duration = 640L
             interpolator = DecelerateInterpolator(1.8f)
             addUpdateListener { anim ->
                 revealProgress = anim.animatedValue as Float
@@ -110,13 +105,22 @@ class SparklineAreaView @JvmOverloads constructor(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
+        strokePaint.shader = LinearGradient(
+            0f,
+            0f,
+            w.toFloat().coerceAtLeast(1f),
+            0f,
+            Color.parseColor("#2563EB"),
+            Color.parseColor("#6366F1"),
+            Shader.TileMode.CLAMP,
+        )
         fillPaint.shader = LinearGradient(
             0f,
             0f,
             0f,
-            h.toFloat(),
-            Color.parseColor("#523B82F6"),
-            Color.parseColor("#00060911"),
+            h.toFloat().coerceAtLeast(1f),
+            Color.parseColor("#332563EB"),
+            Color.parseColor("#00FFFFFF"),
             Shader.TileMode.CLAMP,
         )
     }
@@ -125,16 +129,15 @@ class SparklineAreaView @JvmOverloads constructor(
         super.onDraw(canvas)
         val w = width.toFloat()
         val h = height.toFloat()
-        if (w <= 0f || h <= 0f || dataPoints.size < 2) return
+        if (w <= 0f || h <= 0f || !hasRealData || dataPoints.size < 2) return
 
         val density = resources.displayMetrics.density
-        val padTop = 10f * density
+        val padTop = 8f * density
         val padBottom = 6f * density
         val padEnd = 6f * density
         val usableW = w - padEnd
         val usableH = h - padTop - padBottom
 
-        // Subtle horizontal reference grid
         canvas.drawLine(0f, padTop + usableH * 0.5f, w, padTop + usableH * 0.5f, baselinePaint)
         canvas.drawLine(0f, h - padBottom, w, h - padBottom, baselinePaint)
 
@@ -169,21 +172,13 @@ class SparklineAreaView @JvmOverloads constructor(
 
         val saveCount = canvas.save()
         canvas.clipRect(0f, 0f, w * revealProgress.coerceIn(0f, 1f), h)
-
-        val alphaScale = if (hasRealData) 1f else 0.45f
-        glowPaint.alpha = (85 * alphaScale).toInt()
-        strokePaint.alpha = (255 * alphaScale).toInt()
-        fillPaint.alpha = (255 * alphaScale).toInt()
-
         canvas.drawPath(fillPath, fillPaint)
-        canvas.drawPath(linePath, glowPaint)
         canvas.drawPath(linePath, strokePaint)
-
         canvas.restoreToCount(saveCount)
 
         if (revealProgress > 0.92f) {
             val dotAlpha = ((revealProgress - 0.92f) / 0.08f).coerceIn(0f, 1f)
-            dotHaloPaint.alpha = (95 * dotAlpha * alphaScale).toInt()
+            dotHaloPaint.alpha = (80 * dotAlpha).toInt()
             dotCorePaint.alpha = (255 * dotAlpha).toInt()
             canvas.drawCircle(last.x, last.y, 7f * density, dotHaloPaint)
             canvas.drawCircle(last.x, last.y, 3f * density, dotCorePaint)

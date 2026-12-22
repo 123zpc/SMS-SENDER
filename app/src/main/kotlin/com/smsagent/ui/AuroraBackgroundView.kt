@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RadialGradient
@@ -17,9 +18,8 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Lightweight, zero-allocation-per-frame animated aurora horizon background.
- * Renders 3 ultra-soft cobalt/ice-blue radial glows drifting slowly over #060911.
- * Pauses automatically in background, when detached, or when system animations are disabled.
+ * Airy pure-white minimalist background: #FFFFFF at top smoothly transitioning to #F6F8FC,
+ * with ultra-subtle cool blue/indigo ambient washes drifting slowly to echo the selected tab.
  */
 class AuroraBackgroundView @JvmOverloads constructor(
     context: Context,
@@ -27,53 +27,52 @@ class AuroraBackgroundView @JvmOverloads constructor(
     defStyleAttr: Int = 0,
 ) : View(context, attrs, defStyleAttr) {
 
-    private val baseColor = Color.parseColor("#060911")
+    private val basePaint = Paint(Paint.DITHER_FLAG)
 
-    // Unit-radius radial shaders transformed via Matrix every frame (no per-frame shader allocation)
-    private val orb1Shader = RadialGradient(
+    // Soft pastel washes on white (very low alpha to keep canvas clean and airy)
+    private val wash1Shader = RadialGradient(
         0f,
         0f,
         1f,
         intArrayOf(
-            Color.parseColor("#4D1E40AF"),
-            Color.parseColor("#1F1E3A8A"),
-            Color.TRANSPARENT,
-        ),
-        floatArrayOf(0f, 0.5f, 1f),
-        Shader.TileMode.CLAMP,
-    )
-    private val orb2Shader = RadialGradient(
-        0f,
-        0f,
-        1f,
-        intArrayOf(
-            Color.parseColor("#332563EB"),
-            Color.parseColor("#141D4ED8"),
-            Color.TRANSPARENT,
-        ),
-        floatArrayOf(0f, 0.52f, 1f),
-        Shader.TileMode.CLAMP,
-    )
-    private val orb3Shader = RadialGradient(
-        0f,
-        0f,
-        1f,
-        intArrayOf(
-            Color.parseColor("#240EA5E9"),
-            Color.parseColor("#0A0284C7"),
+            Color.parseColor("#183B82F6"),
+            Color.parseColor("#0860A5FA"),
             Color.TRANSPARENT,
         ),
         floatArrayOf(0f, 0.55f, 1f),
         Shader.TileMode.CLAMP,
     )
+    private val wash2Shader = RadialGradient(
+        0f,
+        0f,
+        1f,
+        intArrayOf(
+            Color.parseColor("#146366F1"),
+            Color.parseColor("#068B5CF6"),
+            Color.TRANSPARENT,
+        ),
+        floatArrayOf(0f, 0.55f, 1f),
+        Shader.TileMode.CLAMP,
+    )
+    private val wash3Shader = RadialGradient(
+        0f,
+        0f,
+        1f,
+        intArrayOf(
+            Color.parseColor("#120EA5E9"),
+            Color.TRANSPARENT,
+        ),
+        floatArrayOf(0f, 1f),
+        Shader.TileMode.CLAMP,
+    )
 
-    private val orb1Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = orb1Shader }
-    private val orb2Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = orb2Shader }
-    private val orb3Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = orb3Shader }
+    private val wash1Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = wash1Shader }
+    private val wash2Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = wash2Shader }
+    private val wash3Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = wash3Shader }
     private val matrix = Matrix()
 
     private var phase: Float = 0f
-    private var tabShift: Float = -0.14f
+    private var tabShift: Float = -0.10f
     private var driftAnimator: ValueAnimator? = null
     private var tabShiftAnimator: ValueAnimator? = null
     private var hostActive: Boolean = false
@@ -82,6 +81,19 @@ class AuroraBackgroundView @JvmOverloads constructor(
         isClickable = false
         isFocusable = false
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        basePaint.shader = LinearGradient(
+            0f,
+            0f,
+            0f,
+            h.toFloat().coerceAtLeast(1f),
+            Color.parseColor("#FFFFFF"),
+            Color.parseColor("#F6F8FC"),
+            Shader.TileMode.CLAMP,
+        )
     }
 
     fun startMotion() {
@@ -95,7 +107,7 @@ class AuroraBackgroundView @JvmOverloads constructor(
         val current = driftAnimator
         if (current == null) {
             driftAnimator = ValueAnimator.ofFloat(0f, (2.0 * PI).toFloat()).apply {
-                duration = 14_000L
+                duration = 16_000L
                 repeatCount = ValueAnimator.INFINITE
                 interpolator = LinearInterpolator()
                 addUpdateListener { anim ->
@@ -124,13 +136,10 @@ class AuroraBackgroundView @JvmOverloads constructor(
         }
     }
 
-    /**
-     * Gently shifts the aurora focus horizontally to follow the selected tab index.
-     */
     fun setTabFocus(tabIndex: Int, tabCount: Int, animate: Boolean = true) {
         val count = tabCount.coerceAtLeast(2)
-        val normalized = (tabIndex.toFloat() / (count - 1).toFloat()) - 0.5f // [-0.5, 0.5]
-        val target = normalized * 0.36f // restrained horizontal shift [-0.18, +0.18]
+        val normalized = (tabIndex.toFloat() / (count - 1).toFloat()) - 0.5f
+        val target = normalized * 0.30f
 
         tabShiftAnimator?.cancel()
         if (!animate || !MotionUtils.isAnimationEnabled()) {
@@ -140,7 +149,7 @@ class AuroraBackgroundView @JvmOverloads constructor(
         }
 
         tabShiftAnimator = ValueAnimator.ofFloat(tabShift, target).apply {
-            duration = 560L
+            duration = 520L
             interpolator = DecelerateInterpolator(1.6f)
             addUpdateListener { anim ->
                 tabShift = anim.animatedValue as Float
@@ -155,37 +164,20 @@ class AuroraBackgroundView @JvmOverloads constructor(
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
 
-        canvas.drawColor(baseColor)
+        canvas.drawRect(0f, 0f, w, h, basePaint)
 
         val p = phase.toDouble()
         val s1 = sin(p).toFloat()
         val c1 = cos(p).toFloat()
-        val s2 = sin(p * 1.3 + 2.1).toFloat()
-        val c2 = cos(p * 0.9 + 1.4).toFloat()
+        val s2 = sin(p * 1.2 + 2.0).toFloat()
+        val c2 = cos(p * 0.8 + 1.1).toFloat()
 
-        // Orb 1: primary cobalt horizon glow
-        val cx1 = w * (0.42f + tabShift + s1 * 0.14f)
-        val cy1 = h * (0.04f + c1 * 0.035f)
-        val rx1 = w * (0.88f + s2 * 0.08f)
-        val ry1 = h * (0.34f + c2 * 0.035f)
-        drawOrb(canvas, orb1Shader, orb1Paint, cx1, cy1, rx1, ry1, 0.85f + 0.15f * s1)
-
-        // Orb 2: secondary royal blue counter-drifting glow
-        val cx2 = w * (0.72f + tabShift * 0.7f - s2 * 0.16f)
-        val cy2 = h * (0.10f + sin(p + 1.7).toFloat() * 0.045f)
-        val rx2 = w * (0.72f + c1 * 0.07f)
-        val ry2 = h * (0.28f + s1 * 0.03f)
-        drawOrb(canvas, orb2Shader, orb2Paint, cx2, cy2, rx2, ry2, 0.82f + 0.18f * c1)
-
-        // Orb 3: subtle ice-cyan sheen
-        val cx3 = w * (0.22f + tabShift * 1.1f + c2 * 0.12f)
-        val cy3 = h * (0.02f + sin(p * 0.8 + 3.4).toFloat() * 0.03f)
-        val rx3 = w * (0.64f - s1 * 0.06f)
-        val ry3 = h * (0.24f + c2 * 0.025f)
-        drawOrb(canvas, orb3Shader, orb3Paint, cx3, cy3, rx3, ry3, 0.78f + 0.22f * s2)
+        drawWash(canvas, wash1Shader, wash1Paint, w * (0.36f + tabShift + s1 * 0.12f), h * (0.08f + c1 * 0.03f), w * 0.85f, h * 0.32f, 0.88f + 0.12f * s1)
+        drawWash(canvas, wash2Shader, wash2Paint, w * (0.78f + tabShift * 0.6f - s2 * 0.12f), h * (0.14f + c2 * 0.035f), w * 0.70f, h * 0.28f, 0.85f + 0.15f * c1)
+        drawWash(canvas, wash3Shader, wash3Paint, w * (0.20f + tabShift * 0.9f + c2 * 0.10f), h * (0.88f - s1 * 0.03f), w * 0.72f, h * 0.24f, 0.82f + 0.18f * s2)
     }
 
-    private fun drawOrb(
+    private fun drawWash(
         canvas: Canvas,
         shader: RadialGradient,
         paint: Paint,
@@ -199,7 +191,7 @@ class AuroraBackgroundView @JvmOverloads constructor(
         matrix.setScale(rx, ry)
         matrix.postTranslate(cx, cy)
         shader.setLocalMatrix(matrix)
-        paint.alpha = (255f * alphaFactor.coerceIn(0.4f, 1f)).toInt()
+        paint.alpha = (255f * alphaFactor.coerceIn(0.45f, 1f)).toInt()
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
     }
 

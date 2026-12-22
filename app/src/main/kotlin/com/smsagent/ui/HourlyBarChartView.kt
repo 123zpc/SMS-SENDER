@@ -13,7 +13,7 @@ import android.view.View
 import android.view.animation.OvershootInterpolator
 
 /**
- * Glowing rounded bar chart drawn directly on Canvas.
+ * Light-canvas rounded bar chart drawn directly on Canvas.
  * Staggers bar heights smoothly on entry and highlights active slots.
  */
 class HourlyBarChartView @JvmOverloads constructor(
@@ -32,14 +32,14 @@ class HourlyBarChartView @JvmOverloads constructor(
     }
     private val emptySlotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = Color.parseColor("#24334F")
+        color = Color.parseColor("#E2E8F0")
     }
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = Color.parseColor("#2E60A5FA")
+        color = Color.parseColor("#242563EB")
     }
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#6E7E99")
+        color = Color.parseColor("#64748B")
         textAlign = Paint.Align.CENTER
     }
     private val rect = RectF()
@@ -87,9 +87,9 @@ class HourlyBarChartView @JvmOverloads constructor(
             0f,
             0f,
             0f,
-            h.toFloat(),
-            Color.parseColor("#93C5FD"),
+            h.toFloat().coerceAtLeast(1f),
             Color.parseColor("#2563EB"),
+            Color.parseColor("#6366F1"),
             Shader.TileMode.CLAMP,
         )
     }
@@ -115,7 +115,6 @@ class HourlyBarChartView @JvmOverloads constructor(
             val cx = slotW * i + slotW * 0.5f
             val countVal = values[i]
 
-            // Stagger factor across bars
             val delay = i * 0.025f
             val localProgress = ((animProgress - delay) / 1.0f).coerceIn(0f, 1f)
 
@@ -129,12 +128,12 @@ class HourlyBarChartView @JvmOverloads constructor(
                 val top = (chartBottom - barH).coerceAtLeast(topPad)
 
                 glowRect.set(
-                    cx - barW * 0.85f,
-                    (top - 3f * density).coerceAtLeast(0f),
-                    cx + barW * 0.85f,
+                    cx - barW * 0.8f,
+                    (top - 2f * density).coerceAtLeast(0f),
+                    cx + barW * 0.8f,
                     chartBottom,
                 )
-                glowPaint.alpha = (55 * localProgress).toInt()
+                glowPaint.alpha = (40 * localProgress).toInt()
                 canvas.drawRoundRect(glowRect, radius * 1.4f, radius * 1.4f, glowPaint)
 
                 rect.set(cx - barW * 0.5f, top, cx + barW * 0.5f, chartBottom)

@@ -24,6 +24,9 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.liquidglass.LiquidGlassTabBar
@@ -165,9 +168,19 @@ class MainActivity : Activity() {
     private var heroDotPulse: ObjectAnimator? = null
     private var isCheckingUpdate: Boolean = false
     private var latestAvailableUpdate: UpdateInfo? = null
+    private var tapDownX: Float = 0f
+    private var tapDownY: Float = 0f
+    private var tapDownMillis: Long = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
+        }
         setContentView(R.layout.activity_main)
 
         bindViews()
@@ -199,10 +212,27 @@ class MainActivity : Activity() {
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (::antigravityParticleView.isInitialized) {
             when (ev.actionMasked) {
-                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                MotionEvent.ACTION_DOWN -> {
+                    tapDownX = ev.x
+                    tapDownY = ev.y
+                    tapDownMillis = ev.eventTime
                     antigravityParticleView.onPointerMove(ev.x, ev.y)
                 }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                MotionEvent.ACTION_MOVE -> {
+                    antigravityParticleView.onPointerMove(ev.x, ev.y)
+                }
+                MotionEvent.ACTION_UP -> {
+                    val slop = 18f * resources.displayMetrics.density
+                    val moved = kotlin.math.hypot(
+                        (ev.x - tapDownX).toDouble(),
+                        (ev.y - tapDownY).toDouble(),
+                    )
+                    if (moved < slop && (ev.eventTime - tapDownMillis) < 260L) {
+                        antigravityParticleView.onTap(ev.x, ev.y)
+                    }
+                    antigravityParticleView.onPointerUp()
+                }
+                MotionEvent.ACTION_CANCEL -> {
                     antigravityParticleView.onPointerUp()
                 }
             }
@@ -515,8 +545,18 @@ class MainActivity : Activity() {
     }
 
     private fun setupNavigation() {
+        val baseBottomMargin = (16f * resources.displayMetrics.density).toInt()
+        ViewCompat.setOnApplyWindowInsetsListener(liquidGlassNavBar) { view, insets ->
+            val navInset = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            val lp = view.layoutParams as? ViewGroup.MarginLayoutParams
+            if (lp != null) {
+                lp.bottomMargin = baseBottomMargin + navInset
+                view.layoutParams = lp
+            }
+            insets
+        }
         liquidGlassNavBar.backdropSource = findViewById(R.id.liquidGlassBackdrop)
-        liquidGlassNavBar.overLight = false
+        liquidGlassNavBar.overLight = true
         liquidGlassNavBar.selectedTintColor = getColor(R.color.aurora_accent)
         liquidGlassNavBar.setTabs(
             listOf(
@@ -666,7 +706,12 @@ class MainActivity : Activity() {
                 todayForwardCount.text = todayCount.toString()
                 successRateValue.text = rateText
                 logChartTotalBadge.text = "$total24h 条"
-                sparklineAreaView.setData(slotList, animate = animateCharts)
+                if (total24h > 0) {
+                    sparklineAreaView.visibility = View.VISIBLE
+                    sparklineAreaView.setData(slotList, animate = animateCharts)
+                } else {
+                    sparklineAreaView.visibility = View.GONE
+                }
                 hourlyBarChartView.setData(slotList, animate = animateCharts)
                 if (pendingOrFailedTotal > 0) {
                     retryFailedBar.visibility = View.VISIBLE
@@ -686,18 +731,21 @@ class MainActivity : Activity() {
             !hasSmsPerms -> {
                 statusPill.setBackgroundResource(R.drawable.pill_rose)
                 statusPillDot.setBackgroundResource(R.drawable.status_dot_warn)
+                heroOnlineDot.setBackgroundResource(R.drawable.status_dot_warn)
                 statusPillText.text = getString(R.string.status_missing_perm)
                 statusPillText.setTextColor(getColor(R.color.aurora_rose))
             }
             !hasApi -> {
                 statusPill.setBackgroundResource(R.drawable.status_pill_warn)
                 statusPillDot.setBackgroundResource(R.drawable.status_dot_warn)
+                heroOnlineDot.setBackgroundResource(R.drawable.status_dot_warn)
                 statusPillText.text = getString(R.string.status_unconfigured)
                 statusPillText.setTextColor(getColor(R.color.aurora_amber))
             }
             else -> {
                 statusPill.setBackgroundResource(R.drawable.pill_emerald)
                 statusPillDot.setBackgroundResource(R.drawable.status_dot_ok)
+                heroOnlineDot.setBackgroundResource(R.drawable.status_dot_ok)
                 statusPillText.text = getString(R.string.status_running)
                 statusPillText.setTextColor(getColor(R.color.aurora_emerald))
             }

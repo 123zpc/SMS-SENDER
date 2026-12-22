@@ -5,29 +5,42 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.util.AttributeSet
 import android.view.View
 import android.view.animation.LinearInterpolator
 import kotlin.math.PI
+import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * Lightweight native Canvas "Antigravity Particle" ambient layer (zero per-frame allocation).
- * 42 restrained micro-particles drift gently upward with subtle sine sway and softly repel
- * from pointer contact with damped spring return. Pauses automatically in background.
+ * Interactive Google Antigravity-inspired particle field on a light canvas (zero per-frame alloc).
+ * - 160 particles mixing small dots and short rounded capsules rotated along drift/velocity angle.
+ * - Soft cool palette (#3B82F6, #6366F1, #0EA5E9, #8B5CF6, #60A5FA) with depth sizing & alpha.
+ * - Concentrated around the airy top hero & open canvas margins; attenuated behind dense inputs.
+ * - Smooth ~140dp pointer repulsion with damped spring return, tap shockwave ripples,
+ *   and lightweight accelerometer parallax registered only while resumed.
  */
 class AntigravityParticleView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
     defStyleAttr: Int = 0,
-) : View(context, attrs, defStyleAttr) {
+) : View(context, attrs, defStyleAttr), SensorEventListener {
 
     private class Particle(
         var xNorm: Float,
         var yNorm: Float,
+        val depth: Float, // 0.35 (far) .. 1.0 (near)
+        val isCapsule: Boolean,
         val radiusPx: Float,
+        val capsuleLenPx: Float,
+        val baseAngleDeg: Float,
         val speedNormPerSec: Float,
         val swayAmpPx: Float,
         val swayFreq: Float,
@@ -40,40 +53,72 @@ class AntigravityParticleView @JvmOverloads constructor(
         var velY: Float = 0f,
     )
 
+    private class Ripple(
+        var active: Boolean = false,
+        var cx: Float = 0f,
+        var cy: Float = 0f,
+        var radius: Float = 0f,
+        var maxRadius: Float = 0f,
+        var alpha: Float = 0f,
+    )
+
     private val density = resources.displayMetrics.density
-    private val repulsionRadiusPx = 112f * density
-    private val repulsionStrength = 480f * density
-    private val springK = 14f
-    private val damping = 0.84f
+    private val repulsionRadiusPx = 140f * density
+    private val repulsionStrength = 620f * density
+    private val springK = 15f
+    private val damping = 0.85f
+    private val parallaxMaxPx = 22f * density
 
     private val palette = intArrayOf(
-        Color.parseColor("#60A5FA"), // ice blue
-        Color.parseColor("#E2E8F0"), // mist white
-        Color.parseColor("#38BDF8"), // faint cyan
+        Color.parseColor("#3B82F6"), // blue
+        Color.parseColor("#6366F1"), // indigo
+        Color.parseColor("#0EA5E9"), // sky
+        Color.parseColor("#8B5CF6"), // violet
+        Color.parseColor("#60A5FA"), // soft blue
     )
 
     private val particles: Array<Particle> = Array(PARTICLE_COUNT) { idx ->
-        val rng = Random(2026 + idx * 31)
-        val radiusDp = 1.2f + rng.nextFloat() * 1.6f // 1.2dp – 2.8dp
-        val yBias = rng.nextFloat()
-        // Concentrate slightly more in the upper-middle zone to echo the aurora horizon
-        val initialY = yBias * yBias * 0.92f + 0.04f
+        val rng = Random(202612 + idx * 37)
+        val depth = 0.35f + rng.nextFloat() * 0.65f
+        val isCapsule = rng.nextFloat() < 0.38f
+
+        // Favor airy top hero (y: 0.0–0.36) and lower/edge gaps; lighter in middle card band
+        val yBucket = rng.nextFloat()
+        val initialY = when {
+            yBucket < 0.46f -> rng.nextFloat() * 0.34f
+            yBucket < 0.72f -> 0.34f + rng.nextFloat() * 0.40f
+            else -> 0.74f + rng.nextFloat() * 0.24f
+        }
+        val radiusDp = (1.3f + rng.nextFloat() * 1.9f) * (0.6f + 0.55f * depth)
+        val capsuleLenDp = radiusDp * (3.2f + rng.nextFloat() * 2.2f)
+
         Particle(
             xNorm = rng.nextFloat(),
             yNorm = initialY.coerceIn(0f, 1f),
+            depth = depth,
+            isCapsule = isCapsule,
             radiusPx = radiusDp * density,
-            speedNormPerSec = 0.012f + rng.nextFloat() * 0.022f,
-            swayAmpPx = (5f + rng.nextFloat() * 11f) * density,
-            swayFreq = 0.45f + rng.nextFloat() * 0.65f,
+            capsuleLenPx = capsuleLenDp * density,
+            baseAngleDeg = -90f + (rng.nextFloat() - 0.5f) * 70f,
+            speedNormPerSec = (0.010f + rng.nextFloat() * 0.018f) * (0.55f + 0.6f * depth),
+            swayAmpPx = (5f + rng.nextFloat() * 12f) * density * depth,
+            swayFreq = 0.42f + rng.nextFloat() * 0.65f,
             phase = rng.nextFloat() * (2.0 * PI).toFloat(),
-            baseAlpha = 0.15f + rng.nextFloat() * 0.40f, // 0.15 – 0.55
+            baseAlpha = 0.25f + (0.50f * depth * (0.7f + 0.3f * rng.nextFloat())), // 0.25 – 0.75
             color = palette[idx % palette.size],
         )
     }
 
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
+    private val ripples: Array<Ripple> = Array(MAX_RIPPLES) { Ripple() }
+    private var rippleCursor = 0
+
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val ripplePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.6f * density
+        color = Color.parseColor("#3B82F6")
     }
+    private val capsuleRect = RectF()
 
     private var elapsedSec: Float = 0f
     private var lastFrameNanos: Long = 0L
@@ -84,20 +129,32 @@ class AntigravityParticleView @JvmOverloads constructor(
     private var pointerX: Float = 0f
     private var pointerY: Float = 0f
 
+    // Accelerometer parallax (low-pass filtered)
+    private var sensorManager: SensorManager? = null
+    private var accelerometer: Sensor? = null
+    private var sensorRegistered = false
+    private var tiltTargetX = 0f
+    private var tiltTargetY = 0f
+    private var tiltX = 0f
+    private var tiltY = 0f
+
     init {
         isClickable = false
         isFocusable = false
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        accelerometer = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     }
 
     fun startMotion() {
         hostActive = true
         if (!MotionUtils.isAnimationEnabled()) {
-            pauseAnimatorOnly()
+            pauseAnimatorAndSensor()
             return
         }
         if (windowVisibility != VISIBLE) return
 
+        registerSensorIfNeeded()
         lastFrameNanos = 0L
         val current = tickAnimator
         if (current == null) {
@@ -118,7 +175,7 @@ class AntigravityParticleView @JvmOverloads constructor(
     fun pauseMotion() {
         hostActive = false
         pointerActive = false
-        pauseAnimatorOnly()
+        pauseAnimatorAndSensor()
     }
 
     fun onPointerMove(x: Float, y: Float) {
@@ -131,14 +188,75 @@ class AntigravityParticleView @JvmOverloads constructor(
         pointerActive = false
     }
 
-    private fun pauseAnimatorOnly() {
+    /**
+     * Spawns a gentle expanding shockwave ring at the tapped coordinates.
+     */
+    fun onTap(x: Float, y: Float) {
+        if (!MotionUtils.isAnimationEnabled()) return
+        val r = ripples[rippleCursor]
+        rippleCursor = (rippleCursor + 1) % MAX_RIPPLES
+        r.active = true
+        r.cx = x
+        r.cy = y
+        r.radius = 6f * density
+        r.maxRadius = 185f * density
+        r.alpha = 0.42f
+
+        // Instant radial push pulse for crisp tactile responsiveness
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
+        val pulseRadius = 165f * density
+        for (i in particles.indices) {
+            val p = particles[i]
+            val sway = sin((elapsedSec * p.swayFreq + p.phase).toDouble()).toFloat() * p.swayAmpPx
+            val px = p.xNorm * w + sway + p.offsetX + tiltX * parallaxMaxPx * p.depth
+            val py = p.yNorm * h + p.offsetY + tiltY * parallaxMaxPx * p.depth
+            val dx = px - x
+            val dy = py - y
+            val dist = hypot(dx.toDouble(), dy.toDouble()).toFloat()
+            if (dist > 0.5f && dist < pulseRadius) {
+                val falloff = 1f - dist / pulseRadius
+                val impulse = falloff * 240f * density * (0.6f + 0.4f * p.depth)
+                p.velX += (dx / dist) * impulse
+                p.velY += (dy / dist) * impulse
+            }
+        }
+    }
+
+    private fun registerSensorIfNeeded() {
+        if (!sensorRegistered && accelerometer != null) {
+            sensorRegistered = runCatching {
+                sensorManager?.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_UI) == true
+            }.getOrDefault(false)
+        }
+    }
+
+    private fun unregisterSensor() {
+        if (sensorRegistered) {
+            runCatching { sensorManager?.unregisterListener(this) }
+            sensorRegistered = false
+        }
+    }
+
+    private fun pauseAnimatorAndSensor() {
         lastFrameNanos = 0L
+        unregisterSensor()
         tickAnimator?.let { anim ->
             if (anim.isRunning && !anim.isPaused) {
                 anim.pause()
             }
         }
     }
+
+    override fun onSensorChanged(event: SensorEvent) {
+        if (event.sensor.type != Sensor.TYPE_ACCELEROMETER) return
+        // Normalize gravity components to [-1, 1] for subtle depth parallax
+        tiltTargetX = (-event.values[0] / 9.81f).coerceIn(-1f, 1f)
+        tiltTargetY = ((event.values[1] - 4.5f) / 9.81f).coerceIn(-1f, 1f)
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
     private fun onFrameTick() {
         val nowNanos = System.nanoTime()
@@ -154,25 +272,41 @@ class AntigravityParticleView @JvmOverloads constructor(
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
 
+        // Smoothly low-pass tilt
+        val tiltLerp = (dt * 6f).coerceIn(0f, 1f)
+        tiltX += (tiltTargetX - tiltX) * tiltLerp
+        tiltY += (tiltTargetY - tiltY) * tiltLerp
+
+        // Advance expanding shockwave ripples
+        for (i in ripples.indices) {
+            val r = ripples[i]
+            if (!r.active) continue
+            r.radius += (340f * density) * dt
+            val progress = (r.radius / r.maxRadius).coerceIn(0f, 1f)
+            r.alpha = 0.42f * (1f - progress) * (1f - progress)
+            if (r.radius >= r.maxRadius) {
+                r.active = false
+            }
+        }
+
         for (i in particles.indices) {
             val p = particles[i]
 
             // Antigravity upward drift
             p.yNorm -= p.speedNormPerSec * dt
-            if (p.yNorm < -0.04f) {
-                p.yNorm = 1.04f
+            if (p.yNorm < -0.05f) {
+                p.yNorm = 1.05f
                 p.offsetX = 0f
                 p.offsetY = 0f
                 p.velX = 0f
                 p.velY = 0f
             }
 
-            // Base drifted position
             val sway = sin((elapsedSec * p.swayFreq + p.phase).toDouble()).toFloat() * p.swayAmpPx
-            val baseX = p.xNorm * w + sway
-            val baseY = p.yNorm * h
+            val baseX = p.xNorm * w + sway + tiltX * parallaxMaxPx * p.depth
+            val baseY = p.yNorm * h + tiltY * parallaxMaxPx * p.depth
 
-            // Gentle pointer repulsion impulse when touching
+            // Smooth ~140dp pointer repulsion field
             if (pointerActive) {
                 val curX = baseX + p.offsetX
                 val curY = baseY + p.offsetY
@@ -181,13 +315,13 @@ class AntigravityParticleView @JvmOverloads constructor(
                 val dist = hypot(dx.toDouble(), dy.toDouble()).toFloat()
                 if (dist > 0.5f && dist < repulsionRadiusPx) {
                     val falloff = 1f - dist / repulsionRadiusPx
-                    val force = falloff * falloff * repulsionStrength * dt
+                    val force = falloff * falloff * repulsionStrength * (0.65f + 0.35f * p.depth) * dt
                     p.velX += (dx / dist) * force
                     p.velY += (dy / dist) * force
                 }
             }
 
-            // Damped spring back toward (0, 0) offset
+            // Damped spring back toward drift origin
             p.velX += (-p.offsetX * springK) * dt
             p.velY += (-p.offsetY * springK) * dt
             p.velX *= damping
@@ -204,25 +338,59 @@ class AntigravityParticleView @JvmOverloads constructor(
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
 
+        // Expanding tap shockwave ripples
+        for (i in ripples.indices) {
+            val r = ripples[i]
+            if (!r.active) continue
+            val a = (255f * r.alpha).toInt().coerceIn(0, 255)
+            if (a > 2) {
+                ripplePaint.alpha = a
+                canvas.drawCircle(r.cx, r.cy, r.radius, ripplePaint)
+            }
+        }
+
         for (i in particles.indices) {
             val p = particles[i]
             val sway = sin((elapsedSec * p.swayFreq + p.phase).toDouble()).toFloat() * p.swayAmpPx
-            val drawX = p.xNorm * w + sway + p.offsetX
-            val drawY = p.yNorm * h + p.offsetY
+            val drawX = p.xNorm * w + sway + p.offsetX + tiltX * parallaxMaxPx * p.depth
+            val drawY = p.yNorm * h + p.offsetY + tiltY * parallaxMaxPx * p.depth
 
-            // Smooth fade-in from bottom edge and fade-out at top edge
             val edgeFade = when {
-                p.yNorm < 0.12f -> (p.yNorm / 0.12f).coerceIn(0f, 1f)
-                p.yNorm > 0.85f -> ((1f - p.yNorm) / 0.15f).coerceIn(0f, 1f)
+                p.yNorm < 0.08f -> (p.yNorm / 0.08f).coerceIn(0f, 1f)
+                p.yNorm > 0.90f -> ((1f - p.yNorm) / 0.10f).coerceIn(0f, 1f)
                 else -> 1f
             }
-            val shimmer = 0.85f + 0.15f * sin((elapsedSec * 1.4f + p.phase * 1.7f).toDouble()).toFloat()
-            val alphaInt = (255f * p.baseAlpha * edgeFade * shimmer).toInt().coerceIn(0, 255)
-            if (alphaInt <= 2) continue
 
-            paint.color = p.color
-            paint.alpha = alphaInt
-            canvas.drawCircle(drawX, drawY, p.radiusPx, paint)
+            // Slightly attenuate behind dense mid-screen input/form cards to preserve crisp readability
+            val centerDistX = kotlin.math.abs(p.xNorm - 0.5f) // 0 center .. 0.5 edge
+            val inDenseBand = p.yNorm in 0.36f..0.78f && centerDistX < 0.38f
+            val readabilityFactor = if (inDenseBand) 0.58f else 1f
+
+            val shimmer = 0.86f + 0.14f * sin((elapsedSec * 1.35f + p.phase * 1.6f).toDouble()).toFloat()
+            val alphaInt = (255f * p.baseAlpha * edgeFade * readabilityFactor * shimmer).toInt().coerceIn(0, 255)
+            if (alphaInt <= 3) continue
+
+            fillPaint.color = p.color
+            fillPaint.alpha = alphaInt
+
+            if (p.isCapsule) {
+                val speedMag = hypot(p.velX.toDouble(), p.velY.toDouble()).toFloat()
+                val angleDeg = if (speedMag > 18f) {
+                    Math.toDegrees(atan2(p.velY.toDouble(), p.velX.toDouble())).toFloat()
+                } else {
+                    p.baseAngleDeg + sin((elapsedSec * 0.6f + p.phase).toDouble()).toFloat() * 14f
+                }
+                val halfLen = p.capsuleLenPx * 0.5f
+                val halfThick = p.radiusPx * 0.62f
+                val save = canvas.save()
+                canvas.translate(drawX, drawY)
+                canvas.rotate(angleDeg)
+                capsuleRect.set(-halfLen, -halfThick, halfLen, halfThick)
+                canvas.drawRoundRect(capsuleRect, halfThick, halfThick, fillPaint)
+                canvas.restoreToCount(save)
+            } else {
+                canvas.drawCircle(drawX, drawY, p.radiusPx, fillPaint)
+            }
         }
     }
 
@@ -231,18 +399,20 @@ class AntigravityParticleView @JvmOverloads constructor(
         if (visibility == VISIBLE && hostActive) {
             startMotion()
         } else {
-            pauseAnimatorOnly()
+            pauseAnimatorAndSensor()
         }
     }
 
     override fun onDetachedFromWindow() {
         tickAnimator?.cancel()
         tickAnimator = null
+        unregisterSensor()
         pointerActive = false
         super.onDetachedFromWindow()
     }
 
     private companion object {
-        private const val PARTICLE_COUNT = 42
+        private const val PARTICLE_COUNT = 160
+        private const val MAX_RIPPLES = 3
     }
 }

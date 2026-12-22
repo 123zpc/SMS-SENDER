@@ -3,7 +3,4 @@
     android:shape="rectangle">
     <solid android:color="@color/aurora_rose_bg" />
     <corners android:radius="999dp" />
-    <stroke
-        android:width="0.8dp"
-        android:color="#44FB7185" />
 </shape>
