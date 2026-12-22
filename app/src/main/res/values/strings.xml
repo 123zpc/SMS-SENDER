@@ -1,33 +1,59 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SMS SENDER</string>
-    <string name="app_subtitle">双轨防漏 · 自动转发 · 低功耗保活</string>
+    <string name="app_subtitle">短信自动转发</string>
+
+    <!-- Bottom navigation -->
+    <string name="nav_config">配置</string>
+    <string name="nav_history">短信</string>
+    <string name="nav_console">日志</string>
+    <string name="nav_about">关于</string>
+
+    <!-- Status pills -->
+    <string name="status_running">监听中</string>
+    <string name="status_unconfigured">未配置</string>
+    <string name="status_missing_perm">缺权限</string>
+
+    <!-- Permissions -->
     <string name="permission_label">运行权限</string>
     <string name="permission_granted">已授权</string>
     <string name="permission_denied">未授权</string>
+    <string name="permission_unknown">未知</string>
+    <string name="permission_grant_action">授权</string>
     <string name="notification_inspector_service_name">Notification Inspector</string>
     <string name="notification_listener_label">Notification Listener</string>
     <string name="notification_listener_granted">已授权</string>
     <string name="notification_listener_denied">未授权</string>
-    <string name="remote_api_label">远程 Bark API 模板</string>
+
+    <!-- Config -->
+    <string name="section_push_api">转发地址</string>
+    <string name="section_runtime">运行状态</string>
+    <string name="section_maintenance">维护</string>
+    <string name="remote_api_label">Bark / Webhook API 模板</string>
     <string name="remote_api_hint">https://api.day.app/你的Key/{title}/{body}</string>
-    <string name="remote_api_helper">可用常量：{title}、{sender}、{time}、{body}、{code}</string>
+    <string name="remote_api_helper">点击下方变量可插入到光标位置</string>
     <string name="bark_api_error">请输入有效的 HTTP 或 HTTPS 地址</string>
-    <string name="remote_api_saved">远程 API 模板已保存</string>
+    <string name="remote_api_saved">已保存推送模板</string>
     <string name="remote_api_saved_log">远程 API 模板已保存</string>
-    <string name="save_remote_api">保存模板</string>
-    <string name="open_app_settings">打开应用后台设置</string>
+    <string name="save_remote_api">保存配置</string>
+    <string name="open_app_settings">系统权限与后台管理</string>
+    <string name="open_app_settings_desc">自启动、省电策略与应用权限</string>
     <string name="open_notification_listener_settings">打开通知使用权限</string>
     <string name="open_console">打开调试控制台</string>
-    <string name="last_trigger_label">最近一次短信触发</string>
-    <string name="last_trigger_empty">尚未触发</string>
-    <string name="last_forward_label">最近一次转发结果</string>
-    <string name="last_forward_empty">尚未转发</string>
+    <string name="banner_missing_perm">缺少短信接收或读取权限，点击前往授权</string>
+    <string name="banner_missing_api">尚未配置推送接口，收到的短信不会转发</string>
+
+    <string name="last_trigger_label">最近触发</string>
+    <string name="last_trigger_empty">暂无记录</string>
+    <string name="last_forward_label">最近转发结果</string>
+    <string name="last_forward_empty">暂无记录</string>
+
+    <!-- Logs / Console -->
     <string name="event_log_label">本地日志</string>
-    <string name="event_log_empty">暂无日志</string>
+    <string name="event_log_empty">暂无日志记录</string>
     <string name="clear_log">清空</string>
-    <string name="console_title">调试控制台</string>
-    <string name="console_empty">暂无控制台日志</string>
+    <string name="console_title">运行日志</string>
+    <string name="console_empty">暂无运行日志</string>
     <string name="console_refresh">刷新</string>
     <string name="console_copy">复制</string>
     <string name="console_export">导出</string>
@@ -36,22 +62,52 @@
     <string name="console_export_success">日志已导出</string>
     <string name="console_export_failed">日志导出失败</string>
     <string name="console_export_default_name">sms-sender-log-%1$s.txt</string>
-    <string name="console_input_hint">记录测试步骤、设备状态或现象</string>
+    <string name="console_input_hint">添加备注或测试记录…</string>
     <string name="console_append">写入</string>
+
+    <!-- Keep-alive notification -->
     <string name="keep_alive_channel_name">SMS SENDER 保活</string>
     <string name="keep_alive_notification_title">SMS SENDER 正在监听短信</string>
     <string name="keep_alive_notification_text">低功耗前台服务已启动</string>
+
+    <!-- MIUI -->
     <string name="miui_notification_sms_dialog_title">开启"通知类短信"权限</string>
     <string name="miui_notification_sms_dialog_message">检测到您的设备为小米手机。获取通知类短信权限是为了能够获取并自动转发验证码、服务通知等系统默认拦截的通知类短信。\n\n点击"去开启"将跳转至权限设置页面，请找到"短信"相关权限，并将"通知类短信"设置为允许以防拦截漏发。</string>
     <string name="miui_notification_sms_dialog_positive">去开启</string>
     <string name="miui_notification_sms_dialog_negative">暂不开启</string>
-    <string name="miui_notification_sms_label">通知类短信（小米专属）</string>
+    <string name="miui_notification_sms_label">通知类短信（MIUI）</string>
     <string name="open_miui_notification_sms_settings">开启通知类短信权限</string>
+
+    <!-- SMS History -->
     <string name="sms_history_title">历史短信</string>
-    <string name="sms_history_empty">未找到本机短信，请确认是否已授权短信读取权限</string>
+    <string name="sms_history_empty">未找到本机短信，请确认已授权短信读取权限</string>
     <string name="sms_history_select_all">全选</string>
-    <string name="sms_history_forward_selected">手动转发已选 (%1$d)</string>
-    <string name="sms_history_forward_none">手动转发已选 (0)</string>
-    <string name="sms_history_forward_trigger_toast">已触发 %1$d 条短信的手动转发，发送结果请在本地日志或调试控制台中查看</string>
+    <string name="sms_history_unselect_all">取消全选</string>
+    <string name="sms_history_forward_selected">转发已选 (%1$d)</string>
+    <string name="sms_history_forward_none">选择短信后转发</string>
+    <string name="sms_history_forward_trigger_toast">已提交 %1$d 条短信手动转发，结果可在日志中查看</string>
+    <string name="sms_history_selected_count">已选 %1$d 条</string>
     <string name="open_sms_history">手动转发历史短信</string>
+
+    <!-- About & Updates -->
+    <string name="about_title">关于与权限</string>
+    <string name="section_version_update">版本与更新</string>
+    <string name="label_current_version">当前版本</string>
+    <string name="label_check_update">检查更新</string>
+    <string name="label_auto_check_update">启动时自动检查</string>
+    <string name="label_github_repo">GitHub 仓库</string>
+    <string name="label_license">开源协议</string>
+    <string name="value_license">MIT License</string>
+    <string name="update_status_checking">检查中…</string>
+    <string name="update_status_latest">已是最新</string>
+    <string name="update_status_available">新版本 %1$s</string>
+    <string name="update_status_failed">检查失败</string>
+    <string name="update_dialog_title">发现新版本 %1$s</string>
+    <string name="update_dialog_download">下载 APK</string>
+    <string name="update_dialog_open_release">Release 页面</string>
+    <string name="update_dialog_skip">跳过此版本</string>
+    <string name="update_dialog_later">稍后</string>
+    <string name="update_toast_latest">当前已是最新版本 (v%1$s)</string>
+    <string name="update_open_failed">无法打开下载链接</string>
+    <string name="about_footer">SMS SENDER · 开发者 ZPC</string>
 </resources>

@@ -12,29 +12,32 @@ object EventLogStore {
     private const val MAX_EVENTS = 300
     private const val SEPARATOR = "\n\n"
     private const val EXPORT_SEPARATOR = "\n\n============================================================\n\n"
+    private val lock = Any()
 
     fun append(context: Context, level: String, message: String) {
-        val sequence = nextSequence(context)
-        val event = buildEvent(sequence, level, message)
-        val events = getEvents(context).toMutableList()
-        events.add(0, event)
+        synchronized(lock) {
+            val sequence = nextSequence(context)
+            val event = buildEvent(sequence, level, message)
+            val events = getEvents(context).toMutableList()
+            events.add(0, event)
 
-        prefs(context)
-            .edit()
-            .putString(KEY_EVENTS, events.take(MAX_EVENTS).joinToString(SEPARATOR))
-            .commit()
+            prefs(context)
+                .edit()
+                .putString(KEY_EVENTS, events.take(MAX_EVENTS).joinToString(SEPARATOR))
+                .commit()
+        }
     }
 
-    fun getEventText(context: Context): String {
-        return getEvents(context).joinToString(SEPARATOR)
+    fun getEventText(context: Context): String = synchronized(lock) {
+        getEvents(context).joinToString(SEPARATOR)
     }
 
-    fun getConsoleText(context: Context): String {
-        return getEvents(context).asReversed().joinToString(SEPARATOR)
+    fun getConsoleText(context: Context): String = synchronized(lock) {
+        getEvents(context).asReversed().joinToString(SEPARATOR)
     }
 
     fun getExportText(context: Context): String {
-        val events = getEvents(context).asReversed()
+        val events = synchronized(lock) { getEvents(context).asReversed() }
         if (events.isEmpty()) {
             return ""
         }
@@ -49,10 +52,12 @@ object EventLogStore {
     }
 
     fun clear(context: Context) {
-        prefs(context).edit()
-            .remove(KEY_EVENTS)
-            .remove(KEY_EVENT_SEQUENCE)
-            .commit()
+        synchronized(lock) {
+            prefs(context).edit()
+                .remove(KEY_EVENTS)
+                .remove(KEY_EVENT_SEQUENCE)
+                .commit()
+        }
     }
 
     private fun getEvents(context: Context): List<String> {

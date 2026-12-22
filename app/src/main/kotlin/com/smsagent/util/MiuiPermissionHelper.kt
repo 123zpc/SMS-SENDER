@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Process
 import android.provider.Settings
 import com.smsagent.R
+import java.lang.ref.WeakReference
 
 /**
  * 小米 MIUI / HyperOS "通知类短信" 权限引导工具类。
@@ -73,7 +74,7 @@ object MiuiPermissionHelper {
     fun hasNotificationSmsPermission(context: Context): Boolean? {
         if (!isMiuiDevice()) return null
         return try {
-            val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+            val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return null
             // MIUI 私有操作码 OP_READ_NOTIFICATION_SMS，对应 10018
             val opCode = 10018
             val checkMethod = AppOpsManager::class.java.getMethod(
@@ -99,14 +100,15 @@ object MiuiPermissionHelper {
      * 用户点击"去开启"后，跳转到 MIUI 权限管理页并标记已引导。
      * 用户点击"取消"后，仅标记已引导，不再重复打扰。
      */
-    private var activeDialog: AlertDialog? = null
+    private var activeDialogRef: WeakReference<AlertDialog>? = null
 
     fun showNotificationSmsGuideIfNeeded(activity: Activity) {
+        if (activity.isFinishing || activity.isDestroyed) return
         if (!isMiuiDevice()) return
         if (hasNotificationSmsPermission(activity) == true) return // 已获得权限，不再引导
         if (hasGuided(activity)) return
 
-        if (activeDialog?.isShowing == true) return
+        if (activeDialogRef?.get()?.isShowing == true) return
 
         val dialog = AlertDialog.Builder(activity)
             .setTitle(activity.getString(R.string.miui_notification_sms_dialog_title))
@@ -123,11 +125,11 @@ object MiuiPermissionHelper {
             .create()
 
         dialog.setOnDismissListener {
-            activeDialog = null
+            activeDialogRef = null
         }
 
-        activeDialog = dialog
-        dialog.show()
+        activeDialogRef = WeakReference(dialog)
+        runCatching { dialog.show() }
     }
 
     /**

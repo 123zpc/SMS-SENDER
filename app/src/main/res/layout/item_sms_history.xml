@@ -1,76 +1,110 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:id="@+id/smsCardView"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/smsRowRoot"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginVertical="6dp"
-    app:cardBackgroundColor="@color/brand_surface_container"
-    app:cardCornerRadius="14dp"
-    app:cardElevation="0dp"
-    app:strokeColor="@color/brand_outline"
-    app:strokeWidth="1dp">
+    android:layout_marginHorizontal="16dp"
+    android:layout_marginVertical="5dp"
+    android:background="@drawable/glass_card_bg"
+    android:gravity="top"
+    android:orientation="horizontal"
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="13dp">
+
+    <com.google.android.material.checkbox.MaterialCheckBox
+        android:id="@+id/smsCheckbox"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="1dp"
+        android:layout_marginEnd="10dp"
+        android:minWidth="0dp"
+        android:minHeight="0dp" />
 
     <LinearLayout
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingVertical="14dp"
-        android:paddingHorizontal="16dp">
+        android:layout_weight="1"
+        android:orientation="vertical">
 
-        <com.google.android.material.checkbox.MaterialCheckBox
-            android:id="@+id/smsCheckbox"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="10dp" />
-
-        <!-- 文本信息区：发件人（上）+时间（下）+内容 -->
         <LinearLayout
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-            <!-- 发件人号码 -->
-            <com.google.android.material.textview.MaterialTextView
+            <View
+                android:id="@+id/unreadDot"
+                android:layout_width="7dp"
+                android:layout_height="7dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/unread_dot"
+                android:visibility="gone" />
+
+            <TextView
                 android:id="@+id/smsSenderText"
-                style="@style/TextAppearance.Material3.TitleSmall"
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:textColor="?attr/colorOnSurface"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/aurora_text_primary"
+                android:textSize="15sp"
                 android:textStyle="bold" />
 
-            <!-- 时间戳 - 发件人下方 -->
-            <com.google.android.material.textview.MaterialTextView
+            <TextView
                 android:id="@+id/smsTimeText"
-                style="@style/TextAppearance.Material3.BodySmall"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:textColor="?attr/colorOnSurfaceVariant" />
-
-            <!-- 短信内容 -->
-            <com.google.android.material.textview.MaterialTextView
-                android:id="@+id/smsBodyText"
-                style="@style/TextAppearance.Material3.BodyMedium"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                app:lineHeight="20dp" />
+                android:layout_marginStart="8dp"
+                android:fontFamily="monospace"
+                android:textColor="@color/aurora_text_tertiary"
+                android:textSize="11sp" />
         </LinearLayout>
 
-        <!-- 右侧未读指示点 -->
-        <View
-            android:id="@+id/unreadDot"
-            android:layout_width="8dp"
-            android:layout_height="8dp"
-            android:layout_marginStart="12dp"
-            android:layout_gravity="center_vertical"
-            android:background="@drawable/unread_dot"
-            android:visibility="gone" />
+        <TextView
+            android:id="@+id/smsBodyText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:ellipsize="end"
+            android:lineSpacingExtra="2.5dp"
+            android:maxLines="3"
+            android:textColor="@color/aurora_text_secondary"
+            android:textSize="13.5sp" />
 
+        <LinearLayout
+            android:id="@+id/smsTagRow"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/smsCodeBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/pill_glacier"
+                android:fontFamily="monospace"
+                android:paddingHorizontal="9dp"
+                android:paddingVertical="3dp"
+                android:textColor="@color/aurora_accent"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/smsForwardBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/pill_emerald"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="3dp"
+                android:textColor="@color/aurora_emerald"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
     </LinearLayout>
 
-</com.google.android.material.card.MaterialCardView>
+</LinearLayout>

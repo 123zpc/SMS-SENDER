@@ -1,6 +1,7 @@
 package com.smsagent
 
 import android.Manifest
+import android.animation.ObjectAnimator
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -11,116 +12,295 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.MotionEvent
 import android.view.View
-import android.widget.CheckBox
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.ProgressBar
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.example.liquidglass.LiquidGlassTabBar
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.bottomnavigation.BottomNavigationView
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
+import com.smsagent.data.SmsAgentDatabase
+import com.smsagent.data.SmsForwardStatus
 import com.smsagent.dispatcher.SmsDispatcher
 import com.smsagent.dispatcher.SmsSource
 import com.smsagent.keepalive.KeepAliveService
 import com.smsagent.sms.IncomingSms
+import com.smsagent.sms.VerificationCodeExtractor
 import com.smsagent.state.AgentStateStore
 import com.smsagent.state.EventLogStore
+import com.smsagent.ui.AntigravityParticleView
+import com.smsagent.ui.AuroraBackgroundView
+import com.smsagent.ui.HourlyBarChartView
+import com.smsagent.ui.MotionUtils
+import com.smsagent.ui.SparklineAreaView
+import com.smsagent.update.UpdateCheckResult
+import com.smsagent.update.UpdateChecker
+import com.smsagent.update.UpdateInfo
+import com.smsagent.update.UpdatePreferences
+import com.smsagent.observer.SmsObserver
+import com.smsagent.util.BatteryOptimizationHelper
 import com.smsagent.util.MiuiPermissionHelper
 import com.smsagent.util.TimeFormatter
+import com.smsagent.worker.KeepAliveWorker
+import java.util.Calendar
+import java.util.Locale
 import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
 
-    // 全局顶部运行状态栏
-    private lateinit var globalHeader: View
+    // Top bar
+    private lateinit var topBarTitle: TextView
+    private lateinit var statusPill: View
+    private lateinit var statusPillDot: View
+    private lateinit var statusPillText: TextView
+    private lateinit var historyTopActions: View
+    private lateinit var selectAllTextButton: TextView
+    private lateinit var refreshHistoryButton: ImageButton
+    private lateinit var consoleTopActions: View
 
-    // Tab 容器
-    private lateinit var tabStatusContainer: View
+    // Animated aurora horizon background
+    private lateinit var auroraBackgroundView: AuroraBackgroundView
+    private lateinit var antigravityParticleView: AntigravityParticleView
+
+    // Tab containers & Liquid Glass bottom bar
     private lateinit var tabConfigContainer: View
     private lateinit var tabHistoryContainer: View
     private lateinit var tabConsoleContainer: View
-    private lateinit var bottomNavigation: BottomNavigationView
+    private lateinit var tabStatusContainer: View
+    private lateinit var liquidGlassNavBar: LiquidGlassTabBar
+    private var currentTabIndex: Int = TAB_CONFIG
 
-    // === TAB 3 (原TAB 1): 状态/信息页组件 ===
-    private lateinit var permissionValue: TextView
-    private lateinit var miuiNotificationSmsLabel: TextView
-    private lateinit var miuiNotificationSmsValue: TextView
-    private lateinit var openMiuiNotificationSmsButton: MaterialButton
+    // Tab 0: Config
+    private lateinit var configContentColumn: ViewGroup
+    private lateinit var configAlertBanner: View
+    private lateinit var configAlertBannerText: TextView
+    private lateinit var heroStatsCard: View
+    private lateinit var heroOnlineDot: View
+    private lateinit var todayForwardCount: TextView
     private lateinit var lastTriggerValue: TextView
+    private lateinit var sparklineAreaView: SparklineAreaView
+    private lateinit var successRateValue: TextView
     private lateinit var lastForwardResultValue: TextView
-
-    // === TAB 1 (原TAB 2): 配置页组件 ===
+    private lateinit var retryFailedBar: View
+    private lateinit var retryFailedText: TextView
+    private lateinit var retryFailedButton: TextView
     private lateinit var barkApiInputLayout: TextInputLayout
     private lateinit var barkApiInput: TextInputEditText
     private lateinit var saveBarkApiButton: MaterialButton
-    private lateinit var openAppSettingsButton: MaterialButton
+    private lateinit var sendTestForwardButton: MaterialButton
+    private lateinit var openAppSettingsRow: View
+    private lateinit var miuiQuickRow: View
+    private lateinit var openMiuiQuickRow: View
+    private lateinit var miuiQuickBadge: TextView
 
-    // === TAB 2 (原TAB 3): 历史短信组件 ===
-    private lateinit var selectAllPanel: View
-    private lateinit var selectAllCheckbox: CheckBox
+    // Tab 1: History
+    private lateinit var filterAllBtn: TextView
+    private lateinit var filterUnforwardedBtn: TextView
+    private lateinit var filterForwardedBtn: TextView
+    private lateinit var smsSearchInput: EditText
+    private lateinit var smsSearchClearBtn: TextView
     private lateinit var smsRecyclerView: RecyclerView
+    private lateinit var emptyStateLayout: View
     private lateinit var emptyStateText: TextView
+    private lateinit var requestSmsPermissionButton: MaterialButton
     private lateinit var loadingProgress: ProgressBar
+    private lateinit var selectedCountText: TextView
     private lateinit var forwardSelectedButton: MaterialButton
     private lateinit var historyAdapter: SmsHistoryAdapter
-    private var smsItems: List<SmsHistoryItem> = emptyList()
+    private var allSmsItems: List<SmsHistoryItem> = emptyList()
+    private var visibleSmsItems: List<SmsHistoryItem> = emptyList()
+    private var currentFilter: Int = FILTER_ALL
+    private var currentSearchQuery: String = ""
+    private var isAllSelected: Boolean = false
+    private var isRetryingFailed: Boolean = false
+    private var isSendingTest: Boolean = false
 
-    // === TAB 4: 日志终端组件 ===
+    // Tab 2: Console
+    private lateinit var logChartTotalBadge: TextView
+    private lateinit var hourlyBarChartView: HourlyBarChartView
     private lateinit var consoleOutput: TextView
-    private lateinit var consoleInput: TextInputEditText
+    private lateinit var consoleInput: EditText
     private lateinit var appendInputButton: MaterialButton
-    private lateinit var refreshButton: MaterialButton
-    private lateinit var copyButton: MaterialButton
-    private lateinit var exportButton: MaterialButton
-    private lateinit var clearLogButtonConsole: MaterialButton
+    private lateinit var refreshButton: TextView
+    private lateinit var copyButton: TextView
+    private lateinit var exportButton: TextView
+    private lateinit var clearLogButtonConsole: TextView
+
+    // Tab 3: About & Permissions & Updates
+    private lateinit var aboutContentColumn: ViewGroup
+    private lateinit var permReceiveSmsRow: View
+    private lateinit var permReceiveSmsBadge: TextView
+    private lateinit var permReadSmsRow: View
+    private lateinit var permReadSmsBadge: TextView
+    private lateinit var permNotificationsRow: View
+    private lateinit var permNotificationsClickRow: View
+    private lateinit var permNotificationsBadge: TextView
+    private lateinit var batteryOptRow: View
+    private lateinit var batteryOptBadge: TextView
+    private lateinit var autoStartRow: View
+    private lateinit var miuiSmsPermissionCard: View
+    private lateinit var openMiuiRow: View
+    private lateinit var miuiNotificationSmsValue: TextView
+    private lateinit var appVersionText: TextView
+    private lateinit var checkUpdateRow: View
+    private lateinit var updateCheckSpinner: ProgressBar
+    private lateinit var updateStatusBadge: TextView
+    private lateinit var autoCheckUpdateSwitch: Switch
+    private lateinit var githubRow: View
+
+    // Motion & state
+    private var statusDotPulse: ObjectAnimator? = null
+    private var heroDotPulse: ObjectAnimator? = null
+    private var isCheckingUpdate: Boolean = false
+    private var latestAvailableUpdate: UpdateInfo? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        // 1. 初始化顶部状态栏与容器、导航栏
-        globalHeader = findViewById(R.id.globalHeader)
-        tabStatusContainer = findViewById(R.id.tabStatusContainer)
+        bindViews()
+        setupConfigTab()
+        setupHistoryTab()
+        setupConsoleTab()
+        setupAboutTab()
+        setupNavigation()
+        setupPulseAnimators()
+
+        requestRequiredPermissionsIfNeeded()
+        KeepAliveWorker.schedule(this)
+        KeepAliveService.start(this)
+
+        auroraBackgroundView.setTabFocus(TAB_CONFIG, 4, animate = false)
+        switchTab(TAB_CONFIG, animate = false)
+        loadForwardAnalytics(animateCharts = true)
+
+        if (!hasMissingStandardPermissions()) {
+            MiuiPermissionHelper.showNotificationSmsGuideIfNeeded(this)
+        }
+
+        if (UpdatePreferences.shouldAutoCheckNow(this)) {
+            performUpdateCheck(isManual = false)
+        }
+    }
+
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (::antigravityParticleView.isInitialized) {
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                    antigravityParticleView.onPointerMove(ev.x, ev.y)
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    antigravityParticleView.onPointerUp()
+                }
+            }
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        auroraBackgroundView.startMotion()
+        antigravityParticleView.startMotion()
+        startPulseIfEnabled()
+        refreshStatusIndicators()
+        refreshCurrentTab(animate = false)
+        loadForwardAnalytics(animateCharts = false)
+        if (hasReadSmsPermission()) {
+            thread(name = "sms-resume-sweep") {
+                runCatching { SmsObserver.sweepMissedMessages(this) }
+            }
+        }
+    }
+
+    override fun onPause() {
+        auroraBackgroundView.pauseMotion()
+        antigravityParticleView.pauseMotion()
+        statusDotPulse?.pause()
+        heroDotPulse?.pause()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        statusDotPulse?.cancel()
+        heroDotPulse?.cancel()
+        statusDotPulse = null
+        heroDotPulse = null
+        super.onDestroy()
+    }
+
+    private fun bindViews() {
+        // Top bar
+        topBarTitle = findViewById(R.id.topBarTitle)
+        statusPill = findViewById(R.id.statusPill)
+        statusPillDot = findViewById(R.id.statusPillDot)
+        statusPillText = findViewById(R.id.statusPillText)
+        historyTopActions = findViewById(R.id.historyTopActions)
+        selectAllTextButton = findViewById(R.id.selectAllTextButton)
+        refreshHistoryButton = findViewById(R.id.refreshHistoryButton)
+        consoleTopActions = findViewById(R.id.consoleTopActions)
+
+        // Containers
         tabConfigContainer = findViewById(R.id.tabConfigContainer)
         tabHistoryContainer = findViewById(R.id.tabHistoryContainer)
         tabConsoleContainer = findViewById(R.id.tabConsoleContainer)
-        bottomNavigation = findViewById(R.id.bottomNavigation)
+        tabStatusContainer = findViewById(R.id.tabStatusContainer)
+        auroraBackgroundView = findViewById(R.id.auroraBackgroundView)
+        antigravityParticleView = findViewById(R.id.antigravityParticleView)
+        liquidGlassNavBar = findViewById(R.id.liquidGlassNavBar)
 
-        // 2. 绑定 TAB 3 (状态/信息页) 组件
-        permissionValue = findViewById(R.id.permissionValue)
-        miuiNotificationSmsLabel = findViewById(R.id.miuiNotificationSmsLabel)
-        miuiNotificationSmsValue = findViewById(R.id.miuiNotificationSmsValue)
-        openMiuiNotificationSmsButton = findViewById(R.id.openMiuiNotificationSmsButton)
+        // Config
+        configContentColumn = findViewById(R.id.configContentColumn)
+        configAlertBanner = findViewById(R.id.configAlertBanner)
+        configAlertBannerText = findViewById(R.id.configAlertBannerText)
+        heroStatsCard = findViewById(R.id.heroStatsCard)
+        heroOnlineDot = findViewById(R.id.heroOnlineDot)
+        todayForwardCount = findViewById(R.id.todayForwardCount)
         lastTriggerValue = findViewById(R.id.lastTriggerValue)
+        sparklineAreaView = findViewById(R.id.sparklineAreaView)
+        successRateValue = findViewById(R.id.successRateValue)
         lastForwardResultValue = findViewById(R.id.lastForwardResultValue)
-
-        // 绑定版本文本并动态读取包体版本
-        val appVersionText = findViewById<TextView>(R.id.appVersionText)
-        val versionName = try {
-            packageManager.getPackageInfo(packageName, 0).versionName
-        } catch (e: Exception) {
-            "1.2.4"
-        }
-        appVersionText.text = "当前版本：v$versionName"
-
-        // 3. 绑定 TAB 1 (配置页) 组件
+        retryFailedBar = findViewById(R.id.retryFailedBar)
+        retryFailedText = findViewById(R.id.retryFailedText)
+        retryFailedButton = findViewById(R.id.retryFailedButton)
         barkApiInputLayout = findViewById(R.id.barkApiInputLayout)
         barkApiInput = findViewById(R.id.barkApiInput)
         saveBarkApiButton = findViewById(R.id.saveBarkApiButton)
-        openAppSettingsButton = findViewById(R.id.openAppSettingsButton)
+        sendTestForwardButton = findViewById(R.id.sendTestForwardButton)
+        openAppSettingsRow = findViewById(R.id.openAppSettingsRow)
+        miuiQuickRow = findViewById(R.id.miuiQuickRow)
+        openMiuiQuickRow = findViewById(R.id.openMiuiQuickRow)
+        miuiQuickBadge = findViewById(R.id.miuiQuickBadge)
 
-        // 4. 绑定 TAB 2 (历史短信) 组件
-        selectAllPanel = findViewById(R.id.selectAllPanel)
-        selectAllCheckbox = findViewById(R.id.selectAllCheckbox)
+        // History
+        filterAllBtn = findViewById(R.id.filterAllBtn)
+        filterUnforwardedBtn = findViewById(R.id.filterUnforwardedBtn)
+        filterForwardedBtn = findViewById(R.id.filterForwardedBtn)
+        smsSearchInput = findViewById(R.id.smsSearchInput)
+        smsSearchClearBtn = findViewById(R.id.smsSearchClearBtn)
         smsRecyclerView = findViewById(R.id.smsRecyclerView)
+        emptyStateLayout = findViewById(R.id.emptyStateLayout)
         emptyStateText = findViewById(R.id.emptyStateText)
+        requestSmsPermissionButton = findViewById(R.id.requestSmsPermissionButton)
         loadingProgress = findViewById(R.id.loadingProgress)
+        selectedCountText = findViewById(R.id.selectedCountText)
         forwardSelectedButton = findViewById(R.id.forwardSelectedButton)
 
-        // 5. 绑定 TAB 4 (日志终端) 组件
+        // Console
+        logChartTotalBadge = findViewById(R.id.logChartTotalBadge)
+        hourlyBarChartView = findViewById(R.id.hourlyBarChartView)
         consoleOutput = findViewById(R.id.consoleOutput)
         consoleInput = findViewById(R.id.consoleInput)
         appendInputButton = findViewById(R.id.appendInputButton)
@@ -129,116 +309,685 @@ class MainActivity : Activity() {
         exportButton = findViewById(R.id.exportButton)
         clearLogButtonConsole = findViewById(R.id.clearLogButtonConsole)
 
-        // 仅在小米设备上显示通知类短信相关卡片
-        if (MiuiPermissionHelper.isMiuiDevice()) {
-            findViewById<android.view.View>(R.id.miuiSmsPermissionCard).visibility = android.view.View.VISIBLE
-            openMiuiNotificationSmsButton.visibility = android.view.View.VISIBLE
-        }
+        // About & Permissions & Updates
+        aboutContentColumn = findViewById(R.id.aboutContentColumn)
+        permReceiveSmsRow = findViewById(R.id.permReceiveSmsRow)
+        permReceiveSmsBadge = findViewById(R.id.permReceiveSmsBadge)
+        permReadSmsRow = findViewById(R.id.permReadSmsRow)
+        permReadSmsBadge = findViewById(R.id.permReadSmsBadge)
+        permNotificationsRow = findViewById(R.id.permNotificationsRow)
+        permNotificationsClickRow = findViewById(R.id.permNotificationsClickRow)
+        permNotificationsBadge = findViewById(R.id.permNotificationsBadge)
+        batteryOptRow = findViewById(R.id.batteryOptRow)
+        batteryOptBadge = findViewById(R.id.batteryOptBadge)
+        autoStartRow = findViewById(R.id.autoStartRow)
+        miuiSmsPermissionCard = findViewById(R.id.miuiSmsPermissionCard)
+        openMiuiRow = findViewById(R.id.openMiuiRow)
+        miuiNotificationSmsValue = findViewById(R.id.miuiNotificationSmsValue)
+        appVersionText = findViewById(R.id.appVersionText)
+        checkUpdateRow = findViewById(R.id.checkUpdateRow)
+        updateCheckSpinner = findViewById(R.id.updateCheckSpinner)
+        updateStatusBadge = findViewById(R.id.updateStatusBadge)
+        autoCheckUpdateSwitch = findViewById(R.id.autoCheckUpdateSwitch)
+        githubRow = findViewById(R.id.githubRow)
+    }
 
-        // 绑定关于页面 GitHub 跳转事件
-        findViewById<TextView>(R.id.githubText).setOnClickListener {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/123zpc/SMS-SENDER.git"))
-            startActivity(intent)
-        }
+    private fun setupPulseAnimators() {
+        statusDotPulse = MotionUtils.createPulseAnimator(statusPillDot)
+        heroDotPulse = MotionUtils.createPulseAnimator(heroOnlineDot)
+    }
 
-        // 配置页事件
+    private fun startPulseIfEnabled() {
+        if (!MotionUtils.isAnimationEnabled()) return
+        if (statusDotPulse?.isPaused == true) {
+            statusDotPulse?.resume()
+        } else if (statusDotPulse?.isRunning != true) {
+            statusDotPulse?.start()
+        }
+        if (heroDotPulse?.isPaused == true) {
+            heroDotPulse?.resume()
+        } else if (heroDotPulse?.isRunning != true) {
+            heroDotPulse?.start()
+        }
+    }
+
+    private fun setupConfigTab() {
         barkApiInput.setText(AgentStateStore.getRemoteApiTemplate(this))
+        barkApiInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                if (barkApiInputLayout.error != null) {
+                    barkApiInputLayout.error = null
+                }
+            }
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
         saveBarkApiButton.setOnClickListener { saveBarkApiUrl() }
-        openAppSettingsButton.setOnClickListener { openAppSettings() }
-        openMiuiNotificationSmsButton.setOnClickListener { openMiuiNotificationSmsSettings() }
+        sendTestForwardButton.setOnClickListener { sendTestForward() }
+        retryFailedButton.setOnClickListener { retryFailedMessagesNow() }
+        openAppSettingsRow.setOnClickListener { openAppSettings() }
 
-        // 历史页事件初始化
+        MotionUtils.attachPressSpring(saveBarkApiButton)
+        MotionUtils.attachPressSpring(sendTestForwardButton)
+        MotionUtils.attachPressSpring(retryFailedButton)
+        MotionUtils.attachPressSpring(heroStatsCard)
+        MotionUtils.attachPressSpring(openAppSettingsRow)
+
+        val placeholderBindings = listOf(
+            R.id.chipTitle to "{title}",
+            R.id.chipCode to "{code}",
+            R.id.chipSender to "{sender}",
+            R.id.chipBody to "{body}",
+            R.id.chipTime to "{time}",
+        )
+        placeholderBindings.forEach { (viewId, token) ->
+            val chip = findViewById<TextView>(viewId)
+            chip.setOnClickListener { insertPlaceholder(token) }
+            MotionUtils.attachPressSpring(chip)
+        }
+
+        if (MiuiPermissionHelper.isMiuiDevice()) {
+            miuiQuickRow.visibility = View.VISIBLE
+            openMiuiQuickRow.setOnClickListener { openMiuiNotificationSmsSettings() }
+            MotionUtils.attachPressSpring(openMiuiQuickRow)
+        }
+
+        configAlertBanner.setOnClickListener {
+            if (!hasReceiveSmsPermission() || !hasReadSmsPermission() || !hasPostNotificationsPermission()) {
+                requestRequiredPermissionsIfNeeded()
+            } else {
+                barkApiInput.requestFocus()
+            }
+        }
+    }
+
+    private fun setupHistoryTab() {
         smsRecyclerView.layoutManager = LinearLayoutManager(this)
         historyAdapter = SmsHistoryAdapter(emptyList()) { selectedCount ->
             updateForwardButtonState(selectedCount)
         }
         smsRecyclerView.adapter = historyAdapter
 
-        selectAllPanel.setOnClickListener {
-            val nextChecked = !selectAllCheckbox.isChecked
-            selectAllCheckbox.isChecked = nextChecked
-            historyAdapter.selectAll(nextChecked)
-        }
-        selectAllCheckbox.setOnClickListener {
-            historyAdapter.selectAll(selectAllCheckbox.isChecked)
-        }
-        forwardSelectedButton.setOnClickListener {
-            forwardSelectedSms()
+        filterAllBtn.setOnClickListener { setHistoryFilter(FILTER_ALL) }
+        filterUnforwardedBtn.setOnClickListener { setHistoryFilter(FILTER_UNFORWARDED) }
+        filterForwardedBtn.setOnClickListener { setHistoryFilter(FILTER_FORWARDED) }
+        MotionUtils.attachPressSpring(filterAllBtn)
+        MotionUtils.attachPressSpring(filterUnforwardedBtn)
+        MotionUtils.attachPressSpring(filterForwardedBtn)
+
+        smsSearchInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                currentSearchQuery = s?.toString()?.trim().orEmpty()
+                smsSearchClearBtn.visibility = if (currentSearchQuery.isNotEmpty()) View.VISIBLE else View.GONE
+                applyHistoryFilter()
+            }
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
+        smsSearchClearBtn.setOnClickListener {
+            smsSearchInput.text?.clear()
         }
 
-        // 终端页事件
+        selectAllTextButton.setOnClickListener {
+            if (visibleSmsItems.isEmpty()) return@setOnClickListener
+            historyAdapter.selectAll(!isAllSelected)
+        }
+        refreshHistoryButton.setOnClickListener { checkPermissionAndLoadSms() }
+        requestSmsPermissionButton.setOnClickListener {
+            requestPermissions(arrayOf(Manifest.permission.READ_SMS), REQUEST_READ_SMS_PERMISSION_TAB)
+        }
+        forwardSelectedButton.setOnClickListener { forwardSelectedSms() }
+        MotionUtils.attachPressSpring(forwardSelectedButton)
+    }
+
+    private fun setupConsoleTab() {
         appendInputButton.setOnClickListener { appendManualInput() }
-        refreshButton.setOnClickListener { renderConsole() }
+        refreshButton.setOnClickListener {
+            renderConsole()
+            loadForwardAnalytics(animateCharts = true)
+        }
         copyButton.setOnClickListener { copyConsole() }
         exportButton.setOnClickListener { exportConsole() }
         clearLogButtonConsole.setOnClickListener { clearConsole() }
+        MotionUtils.attachPressSpring(appendInputButton)
+    }
 
-        // 底部导航栏切换事件 (排列顺序：配置 -> 历史 -> 信息 -> 日志)
-        bottomNavigation.setOnItemSelectedListener { item ->
-            when (item.itemId) {
-                R.id.nav_config -> {
-                    switchTab(0)
-                    true
+    private fun setupAboutTab() {
+        val currentVersion = UpdateChecker.getCurrentVersionName(this)
+        appVersionText.text = "v$currentVersion"
+
+        permReceiveSmsRow.setOnClickListener {
+            if (!hasReceiveSmsPermission()) {
+                requestPermissions(arrayOf(Manifest.permission.RECEIVE_SMS), RUNTIME_PERMISSIONS_REQUEST_CODE)
+            } else {
+                openAppSettings()
+            }
+        }
+        permReadSmsRow.setOnClickListener {
+            if (!hasReadSmsPermission()) {
+                requestPermissions(arrayOf(Manifest.permission.READ_SMS), RUNTIME_PERMISSIONS_REQUEST_CODE)
+            } else {
+                openAppSettings()
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            permNotificationsRow.visibility = View.VISIBLE
+            permNotificationsClickRow.setOnClickListener {
+                if (!hasPostNotificationsPermission()) {
+                    requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), RUNTIME_PERMISSIONS_REQUEST_CODE)
+                } else {
+                    openAppSettings()
                 }
-                R.id.nav_history -> {
-                    switchTab(1)
-                    true
+            }
+        }
+        if (MiuiPermissionHelper.isMiuiDevice()) {
+            miuiSmsPermissionCard.visibility = View.VISIBLE
+            openMiuiRow.setOnClickListener { openMiuiNotificationSmsSettings() }
+            MotionUtils.attachPressSpring(openMiuiRow)
+        }
+
+        autoCheckUpdateSwitch.isChecked = UpdatePreferences.isAutoCheckEnabled(this)
+        autoCheckUpdateSwitch.setOnCheckedChangeListener { _, isChecked ->
+            UpdatePreferences.setAutoCheckEnabled(this, isChecked)
+        }
+
+        checkUpdateRow.setOnClickListener {
+            val cached = latestAvailableUpdate
+            if (cached != null && !isCheckingUpdate) {
+                showUpdateDialog(cached, isManual = true)
+            } else {
+                performUpdateCheck(isManual = true)
+            }
+        }
+        MotionUtils.attachPressSpring(checkUpdateRow)
+
+        batteryOptRow.setOnClickListener {
+            BatteryOptimizationHelper.requestIgnoreBatteryOptimizations(this)
+        }
+        autoStartRow.setOnClickListener {
+            BatteryOptimizationHelper.openRomAutoStartSettings(this)
+        }
+        MotionUtils.attachPressSpring(batteryOptRow)
+        MotionUtils.attachPressSpring(autoStartRow)
+
+        githubRow.setOnClickListener { openUrl(UpdateChecker.REPO_URL) }
+        MotionUtils.attachPressSpring(githubRow)
+    }
+
+    private fun setupNavigation() {
+        liquidGlassNavBar.backdropSource = findViewById(R.id.liquidGlassBackdrop)
+        liquidGlassNavBar.overLight = false
+        liquidGlassNavBar.selectedTintColor = getColor(R.color.aurora_accent)
+        liquidGlassNavBar.setTabs(
+            listOf(
+                LiquidGlassTabBar.TabItem(
+                    getString(R.string.nav_config),
+                    ContextCompat.getDrawable(this, R.drawable.ic_link_24),
+                ),
+                LiquidGlassTabBar.TabItem(
+                    getString(R.string.nav_history),
+                    ContextCompat.getDrawable(this, R.drawable.ic_history_24),
+                ),
+                LiquidGlassTabBar.TabItem(
+                    getString(R.string.nav_console),
+                    ContextCompat.getDrawable(this, R.drawable.ic_terminal_24),
+                ),
+                LiquidGlassTabBar.TabItem(
+                    getString(R.string.nav_about),
+                    ContextCompat.getDrawable(this, R.drawable.ic_settings_24),
+                ),
+            ),
+        )
+        liquidGlassNavBar.onTabSelected = { index ->
+            switchTab(index, animate = true)
+        }
+    }
+
+    private fun containerForTab(index: Int): View = when (index) {
+        TAB_CONFIG -> tabConfigContainer
+        TAB_HISTORY -> tabHistoryContainer
+        TAB_CONSOLE -> tabConsoleContainer
+        else -> tabStatusContainer
+    }
+
+    private fun switchTab(index: Int, animate: Boolean) {
+        val outgoing = containerForTab(currentTabIndex)
+        val incoming = containerForTab(index)
+        val slideRight = index > currentTabIndex
+        currentTabIndex = index
+        auroraBackgroundView.setTabFocus(index, 4, animate = animate)
+
+        if (animate) {
+            MotionUtils.transitionTab(outgoing, incoming, slideRight)
+        } else {
+            tabConfigContainer.visibility = if (index == TAB_CONFIG) View.VISIBLE else View.GONE
+            tabHistoryContainer.visibility = if (index == TAB_HISTORY) View.VISIBLE else View.GONE
+            tabConsoleContainer.visibility = if (index == TAB_CONSOLE) View.VISIBLE else View.GONE
+            tabStatusContainer.visibility = if (index == TAB_ABOUT) View.VISIBLE else View.GONE
+        }
+
+        statusPill.visibility = if (index == TAB_CONFIG) View.VISIBLE else View.GONE
+        historyTopActions.visibility = if (index == TAB_HISTORY) View.VISIBLE else View.GONE
+        consoleTopActions.visibility = if (index == TAB_CONSOLE) View.VISIBLE else View.GONE
+
+        topBarTitle.text = when (index) {
+            TAB_CONFIG -> "SMS-SENDER"
+            TAB_HISTORY -> "短信"
+            TAB_CONSOLE -> "日志"
+            else -> "关于"
+        }
+
+        when (index) {
+            TAB_CONFIG -> {
+                renderConfigState()
+                if (animate) {
+                    MotionUtils.staggerReveal(configContentColumn, 32L)
+                    sparklineAreaView.animateIn()
                 }
-                R.id.nav_status -> {
-                    switchTab(2)
-                    true
+            }
+            TAB_HISTORY -> checkPermissionAndLoadSms()
+            TAB_CONSOLE -> {
+                renderConsole()
+                if (animate) {
+                    hourlyBarChartView.animateIn()
                 }
-                R.id.nav_console -> {
-                    switchTab(3)
-                    true
+            }
+            TAB_ABOUT -> {
+                renderAboutState()
+                if (animate) {
+                    MotionUtils.staggerReveal(aboutContentColumn, 32L)
                 }
-                else -> false
+            }
+        }
+    }
+
+    private fun refreshCurrentTab(animate: Boolean = false) {
+        when (currentTabIndex) {
+            TAB_CONFIG -> renderConfigState()
+            TAB_HISTORY -> checkPermissionAndLoadSms()
+            TAB_CONSOLE -> {
+                renderConsole()
+                if (animate) hourlyBarChartView.animateIn()
+            }
+            TAB_ABOUT -> renderAboutState()
+        }
+    }
+
+    private fun loadForwardAnalytics(animateCharts: Boolean) {
+        thread(name = "sms-analytics-loader") {
+            val now = System.currentTimeMillis()
+            val since24h = now - 24L * 60L * 60L * 1000L
+            val startOfToday = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+
+            val buckets = IntArray(12)
+            var todayCount = 0
+            var sentCount = 0
+            var failedCount = 0
+            var pendingOrFailedTotal = 0
+
+            runCatching {
+                val dao = SmsAgentDatabase.get(this).smsMessageDao()
+                val recent = dao.getRecentMessages(since24h)
+                pendingOrFailedTotal = dao.getByStatuses(
+                    statuses = listOf(SmsForwardStatus.PENDING, SmsForwardStatus.FAILED),
+                    limit = 99,
+                ).size
+                recent.forEach { msg ->
+                    if (msg.receivedAtMillis >= startOfToday && msg.status == SmsForwardStatus.SENT) {
+                        todayCount++
+                    }
+                    when (msg.status) {
+                        SmsForwardStatus.SENT -> sentCount++
+                        SmsForwardStatus.FAILED -> failedCount++
+                    }
+                    val ageHours = ((now - msg.receivedAtMillis) / (60L * 60L * 1000L)).toInt()
+                    val bucketFromEnd = (ageHours / 2).coerceIn(0, 11)
+                    val idx = 11 - bucketFromEnd
+                    buckets[idx]++
+                }
+            }
+
+            val total24h = buckets.sum()
+            val settled = sentCount + failedCount
+            val rateText = if (settled > 0) {
+                String.format(Locale.US, "%.0f%%", (sentCount.toFloat() / settled.toFloat()) * 100f)
+            } else {
+                "--"
+            }
+
+            val slotList = buckets.toList()
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                todayForwardCount.text = todayCount.toString()
+                successRateValue.text = rateText
+                logChartTotalBadge.text = "$total24h 条"
+                sparklineAreaView.setData(slotList, animate = animateCharts)
+                hourlyBarChartView.setData(slotList, animate = animateCharts)
+                if (pendingOrFailedTotal > 0) {
+                    retryFailedBar.visibility = View.VISIBLE
+                    retryFailedText.text = "有 $pendingOrFailedTotal 条待发/失败记录"
+                } else {
+                    retryFailedBar.visibility = View.GONE
+                }
+            }
+        }
+    }
+
+    private fun refreshStatusIndicators() {
+        val hasSmsPerms = hasReceiveSmsPermission() && hasReadSmsPermission()
+        val hasApi = isHttpUrl(AgentStateStore.getRemoteApiTemplate(this).trim())
+
+        when {
+            !hasSmsPerms -> {
+                statusPill.setBackgroundResource(R.drawable.pill_rose)
+                statusPillDot.setBackgroundResource(R.drawable.status_dot_warn)
+                statusPillText.text = getString(R.string.status_missing_perm)
+                statusPillText.setTextColor(getColor(R.color.aurora_rose))
+            }
+            !hasApi -> {
+                statusPill.setBackgroundResource(R.drawable.status_pill_warn)
+                statusPillDot.setBackgroundResource(R.drawable.status_dot_warn)
+                statusPillText.text = getString(R.string.status_unconfigured)
+                statusPillText.setTextColor(getColor(R.color.aurora_amber))
+            }
+            else -> {
+                statusPill.setBackgroundResource(R.drawable.pill_emerald)
+                statusPillDot.setBackgroundResource(R.drawable.status_dot_ok)
+                statusPillText.text = getString(R.string.status_running)
+                statusPillText.setTextColor(getColor(R.color.aurora_emerald))
+            }
+        }
+    }
+
+    private fun renderConfigState() {
+        refreshStatusIndicators()
+
+        val hasSmsPerms = hasReceiveSmsPermission() && hasReadSmsPermission()
+        val hasApi = isHttpUrl(AgentStateStore.getRemoteApiTemplate(this).trim())
+
+        when {
+            !hasSmsPerms -> {
+                configAlertBanner.visibility = View.VISIBLE
+                configAlertBannerText.text = getString(R.string.banner_missing_perm)
+            }
+            !hasApi -> {
+                configAlertBanner.visibility = View.VISIBLE
+                configAlertBannerText.text = getString(R.string.banner_missing_api)
+            }
+            !hasPostNotificationsPermission() -> {
+                configAlertBanner.visibility = View.VISIBLE
+                configAlertBannerText.text = "未开启通知权限，后台保活提醒可能被系统隐藏，点此授权"
+            }
+            else -> {
+                configAlertBanner.visibility = View.GONE
             }
         }
 
-        requestRequiredPermissionsIfNeeded()
-        KeepAliveService.start(this)
-        
-        // 初始装载配置 Tab (Tab 1, 索引为 0)
-        bottomNavigation.selectedItemId = R.id.nav_config
-        switchTab(0)
+        val lastTriggerTime = AgentStateStore.getLastTriggerTime(this)
+        lastTriggerValue.text = if (lastTriggerTime == 0L) {
+            getString(R.string.last_trigger_empty)
+        } else {
+            TimeFormatter.format(lastTriggerTime)
+        }
 
-        if (!hasMissingStandardPermissions()) {
-            MiuiPermissionHelper.showNotificationSmsGuideIfNeeded(this)
+        lastForwardResultValue.text = AgentStateStore.getLastForwardResult(this)
+            .ifBlank { getString(R.string.last_forward_empty) }
+
+        if (MiuiPermissionHelper.isMiuiDevice()) {
+            applyMiuiBadge(miuiQuickBadge, MiuiPermissionHelper.hasNotificationSmsPermission(this))
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        refreshCurrentTab()
-    }
-
-    private fun switchTab(index: Int) {
-        tabConfigContainer.visibility = if (index == 0) View.VISIBLE else View.GONE
-        tabHistoryContainer.visibility = if (index == 1) View.VISIBLE else View.GONE
-        tabStatusContainer.visibility = if (index == 2) View.VISIBLE else View.GONE
-        tabConsoleContainer.visibility = if (index == 3) View.VISIBLE else View.GONE
-
-        // 控制顶部运行状态栏可见性：仅在日志终端 Tab (index == 3) 呈现
-        globalHeader.visibility = if (index == 3) View.VISIBLE else View.GONE
-
-        when (index) {
-            1 -> checkPermissionAndLoadSms()
-            2 -> renderState()
-            3 -> renderConsole()
+    private fun renderAboutState() {
+        applyPermissionBadge(permReceiveSmsBadge, hasReceiveSmsPermission())
+        applyPermissionBadge(permReadSmsBadge, hasReadSmsPermission())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            applyPermissionBadge(permNotificationsBadge, hasPostNotificationsPermission())
+        }
+        val ignoringBattery = BatteryOptimizationHelper.isIgnoringBatteryOptimizations(this)
+        if (ignoringBattery) {
+            batteryOptBadge.text = "已加白"
+            batteryOptBadge.setTextColor(getColor(R.color.aurora_emerald))
+            batteryOptBadge.setBackgroundResource(R.drawable.pill_emerald)
+        } else {
+            batteryOptBadge.text = "未加白"
+            batteryOptBadge.setTextColor(getColor(R.color.aurora_amber))
+            batteryOptBadge.setBackgroundResource(R.drawable.status_pill_warn)
+        }
+        if (MiuiPermissionHelper.isMiuiDevice()) {
+            val granted = MiuiPermissionHelper.hasNotificationSmsPermission(this)
+            applyMiuiBadge(miuiNotificationSmsValue, granted)
+            openMiuiRow.isEnabled = granted != true
         }
     }
 
-    private fun refreshCurrentTab() {
-        if (tabHistoryContainer.visibility == View.VISIBLE) {
-            checkPermissionAndLoadSms()
-        } else if (tabStatusContainer.visibility == View.VISIBLE) {
-            renderState()
-        } else if (tabConsoleContainer.visibility == View.VISIBLE) {
-            renderConsole()
+    private fun applyPermissionBadge(badge: TextView, granted: Boolean) {
+        if (granted) {
+            badge.text = getString(R.string.permission_granted)
+            badge.setTextColor(getColor(R.color.aurora_emerald))
+            badge.setBackgroundResource(R.drawable.pill_emerald)
+        } else {
+            badge.text = getString(R.string.permission_denied)
+            badge.setTextColor(getColor(R.color.aurora_rose))
+            badge.setBackgroundResource(R.drawable.pill_rose)
         }
     }
 
+    private fun applyMiuiBadge(badge: TextView, granted: Boolean?) {
+        when (granted) {
+            true -> {
+                badge.text = getString(R.string.permission_granted)
+                badge.setTextColor(getColor(R.color.aurora_emerald))
+                badge.setBackgroundResource(R.drawable.pill_emerald)
+            }
+            false -> {
+                badge.text = getString(R.string.permission_denied)
+                badge.setTextColor(getColor(R.color.aurora_amber))
+                badge.setBackgroundResource(R.drawable.status_pill_warn)
+            }
+            null -> {
+                badge.text = getString(R.string.permission_unknown)
+                badge.setTextColor(getColor(R.color.aurora_text_secondary))
+                badge.setBackgroundResource(R.drawable.segmented_track_bg)
+            }
+        }
+    }
+
+    private fun insertPlaceholder(token: String) {
+        val editable = barkApiInput.text ?: return
+        val start = barkApiInput.selectionStart.coerceAtLeast(0)
+        val end = barkApiInput.selectionEnd.coerceAtLeast(0)
+        val min = minOf(start, end)
+        val max = maxOf(start, end)
+        editable.replace(min, max, token)
+        barkApiInput.setSelection(min + token.length)
+        barkApiInput.requestFocus()
+    }
+
+    private fun sendTestForward() {
+        if (isSendingTest) return
+        val draftTemplate = barkApiInput.text?.toString()?.trim().orEmpty()
+        val savedTemplate = AgentStateStore.getRemoteApiTemplate(this).trim()
+        if (draftTemplate != savedTemplate) {
+            Toast.makeText(this, "当前 API 地址尚未保存，请先点击保存", Toast.LENGTH_SHORT).show()
+            barkApiInput.requestFocus()
+            return
+        }
+        if (!isHttpUrl(savedTemplate)) {
+            Toast.makeText(this, "请先保存有效的 API 地址", Toast.LENGTH_SHORT).show()
+            barkApiInput.requestFocus()
+            return
+        }
+
+        isSendingTest = true
+        sendTestForwardButton.isEnabled = false
+        sendTestForwardButton.text = "发送中…"
+
+        val testSms = IncomingSms.fromRaw(
+            sender = "SMS-SENDER",
+            body = "这是一条测试转发短信，验证码 123456。",
+            receivedAtMillis = System.currentTimeMillis(),
+        )
+        SmsDispatcher.dispatch(this, testSms, SmsSource.MANUAL) {
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                isSendingTest = false
+                sendTestForwardButton.isEnabled = true
+                sendTestForwardButton.text = "发送测试转发"
+                renderConfigState()
+                loadForwardAnalytics(animateCharts = true)
+                val resultText = AgentStateStore.getLastForwardResult(this)
+                if (resultText.isNotBlank()) {
+                    Toast.makeText(this, "测试完成：$resultText", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun retryFailedMessagesNow() {
+        if (isRetryingFailed) return
+        val savedTemplate = AgentStateStore.getRemoteApiTemplate(this).trim()
+        if (!isHttpUrl(savedTemplate)) {
+            Toast.makeText(this, "请先保存有效的 API 地址", Toast.LENGTH_SHORT).show()
+            barkApiInput.requestFocus()
+            return
+        }
+        isRetryingFailed = true
+        retryFailedButton.isEnabled = false
+        retryFailedButton.text = "重试中…"
+
+        thread(name = "sms-manual-retry") {
+            val total = runCatching { SmsDispatcher.retryPendingMessages(this) }.getOrDefault(0)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                isRetryingFailed = false
+                retryFailedButton.isEnabled = true
+                retryFailedButton.text = "立即重试"
+                renderConfigState()
+                loadForwardAnalytics(animateCharts = false)
+                if (currentTabIndex == TAB_HISTORY) {
+                    checkPermissionAndLoadSms()
+                }
+                Toast.makeText(
+                    this,
+                    if (total > 0) "已触发 $total 条记录重试，结果见日志" else "当前没有待重试记录",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+    }
+
+    // === Update Check ===
+    private fun performUpdateCheck(isManual: Boolean) {
+        if (isCheckingUpdate) return
+        isCheckingUpdate = true
+        updateCheckSpinner.visibility = View.VISIBLE
+        updateStatusBadge.text = getString(R.string.update_status_checking)
+        updateStatusBadge.setTextColor(getColor(R.color.aurora_text_secondary))
+
+        val currentVersion = UpdateChecker.getCurrentVersionName(this)
+        UpdateChecker.checkAsync(currentVersion) { result ->
+            if (isFinishing || isDestroyed) return@checkAsync
+            isCheckingUpdate = false
+            updateCheckSpinner.visibility = View.GONE
+            UpdatePreferences.markCheckedNow(this)
+
+            when (result) {
+                is UpdateCheckResult.UpdateAvailable -> {
+                    latestAvailableUpdate = result.info
+                    updateStatusBadge.text =
+                        getString(R.string.update_status_available, result.info.tagName)
+                    updateStatusBadge.setTextColor(getColor(R.color.aurora_accent))
+                    EventLogStore.append(
+                        this,
+                        "更新",
+                        "发现新版本 ${result.info.tagName}（当前 v$currentVersion）",
+                    )
+
+                    val skipped = UpdatePreferences.getSkippedTag(this)
+                    if (isManual || skipped != result.info.tagName) {
+                        showUpdateDialog(result.info, isManual = isManual)
+                    }
+                }
+                is UpdateCheckResult.UpToDate -> {
+                    latestAvailableUpdate = null
+                    updateStatusBadge.text = getString(R.string.update_status_latest)
+                    updateStatusBadge.setTextColor(getColor(R.color.aurora_emerald))
+                    if (isManual) {
+                        Toast.makeText(
+                            this,
+                            getString(R.string.update_toast_latest, result.currentVersion),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                }
+                is UpdateCheckResult.Error -> {
+                    updateStatusBadge.text = getString(R.string.update_status_failed)
+                    updateStatusBadge.setTextColor(getColor(R.color.aurora_rose))
+                    EventLogStore.append(this, "更新", result.message)
+                    if (isManual) {
+                        Toast.makeText(this, result.message, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun showUpdateDialog(info: UpdateInfo, isManual: Boolean) {
+        if (isFinishing || isDestroyed) return
+
+        val metaParts = buildList {
+            add("当前 v${UpdateChecker.getCurrentVersionName(this@MainActivity)} → ${info.tagName}")
+            info.formattedDate()?.let { add(it) }
+            info.formattedApkSize()?.let { add(it) }
+        }
+        val message = buildString {
+            append(metaParts.joinToString(" · "))
+            append("\n\n")
+            append(info.changelog)
+        }
+
+        val builder = MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.update_dialog_title, info.tagName))
+            .setMessage(message)
+            .setPositiveButton(
+                if (info.apkDownloadUrl != null) {
+                    R.string.update_dialog_download
+                } else {
+                    R.string.update_dialog_open_release
+                },
+            ) { _, _ ->
+                openUrl(info.apkDownloadUrl ?: info.htmlUrl)
+            }
+            .setNegativeButton(R.string.update_dialog_later, null)
+
+        if (isManual && info.apkDownloadUrl != null) {
+            builder.setNeutralButton(R.string.update_dialog_open_release) { _, _ ->
+                openUrl(info.htmlUrl)
+            }
+        } else if (!isManual) {
+            builder.setNeutralButton(R.string.update_dialog_skip) { _, _ ->
+                UpdatePreferences.skipTag(this, info.tagName)
+            }
+        }
+
+        builder.show()
+    }
+
+    private fun openUrl(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (_: Exception) {
+            Toast.makeText(this, R.string.update_open_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // === Permissions ===
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
@@ -247,13 +996,15 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == RUNTIME_PERMISSIONS_REQUEST_CODE) {
             KeepAliveService.start(this)
+            refreshStatusIndicators()
             refreshCurrentTab()
             MiuiPermissionHelper.showNotificationSmsGuideIfNeeded(this)
         } else if (requestCode == REQUEST_READ_SMS_PERMISSION_TAB) {
             if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
                 loadSmsFromInbox()
             } else {
-                emptyStateText.visibility = View.VISIBLE
+                emptyStateLayout.visibility = View.VISIBLE
+                requestSmsPermissionButton.visibility = View.VISIBLE
             }
         }
     }
@@ -276,60 +1027,12 @@ class MainActivity : Activity() {
         val missingPermissions = buildRequiredPermissions().filter { permission ->
             checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED
         }
-
         if (missingPermissions.isNotEmpty()) {
             requestPermissions(missingPermissions.toTypedArray(), RUNTIME_PERMISSIONS_REQUEST_CODE)
         }
     }
 
-    // === TAB 3 (原TAB 1): 状态与信息页渲染 ===
-    private fun renderState() {
-        permissionValue.text = buildString {
-            append("RECEIVE_SMS：")
-            append(permissionText(hasReceiveSmsPermission()))
-            append('\n')
-            append("READ_SMS：")
-            append(permissionText(hasReadSmsPermission()))
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                append('\n')
-                append("POST_NOTIFICATIONS：")
-                append(permissionText(hasPostNotificationsPermission()))
-            }
-        }
-
-        if (MiuiPermissionHelper.isMiuiDevice()) {
-            val granted = MiuiPermissionHelper.hasNotificationSmsPermission(this)
-            miuiNotificationSmsValue.text = when (granted) {
-                true -> {
-                    openMiuiNotificationSmsButton.isEnabled = false
-                    openMiuiNotificationSmsButton.text = "通知类短信权限已开启"
-                    getString(R.string.permission_granted)
-                }
-                false -> {
-                    openMiuiNotificationSmsButton.isEnabled = true
-                    openMiuiNotificationSmsButton.text = getString(R.string.open_miui_notification_sms_settings)
-                    getString(R.string.permission_denied)
-                }
-                null -> {
-                    openMiuiNotificationSmsButton.isEnabled = true
-                    openMiuiNotificationSmsButton.text = getString(R.string.open_miui_notification_sms_settings)
-                    "未知（无法检测）"
-                }
-            }
-        }
-
-        val lastTriggerTime = AgentStateStore.getLastTriggerTime(this)
-        lastTriggerValue.text = if (lastTriggerTime == 0L) {
-            getString(R.string.last_trigger_empty)
-        } else {
-            TimeFormatter.format(lastTriggerTime)
-        }
-
-        lastForwardResultValue.text = AgentStateStore.getLastForwardResult(this)
-            .ifBlank { getString(R.string.last_forward_empty) }
-    }
-
-    // === TAB 1 (原TAB 2): 配置项保存与跳转 ===
+    // === Config save ===
     private fun saveBarkApiUrl() {
         val value = barkApiInput.text?.toString()?.trim().orEmpty()
         if (!isHttpUrl(value)) {
@@ -339,14 +1042,11 @@ class MainActivity : Activity() {
 
         barkApiInputLayout.error = null
         AgentStateStore.saveRemoteApiTemplate(this, value)
-        
-        // 核心修复逻辑：在成功配置 Bark API 的瞬间，同步记录当前短信库的最新 ID 作为已读基准。
-        // 这可以防止在 Bark 配置成功前收到的旧历史短信在后续新短信到来被唤醒时进行批量补发。
         seedLastObservedSmsIdOnConfigSaved()
 
         EventLogStore.append(this, "配置", getString(R.string.remote_api_saved_log))
         Toast.makeText(this, R.string.remote_api_saved, Toast.LENGTH_SHORT).show()
-        refreshCurrentTab()
+        renderConfigState()
     }
 
     private fun seedLastObservedSmsIdOnConfigSaved() {
@@ -381,21 +1081,93 @@ class MainActivity : Activity() {
         MiuiPermissionHelper.showNotificationSmsGuideIfNeeded(this)
     }
 
-    // === TAB 2 (原TAB 3): 历史短信功能 ===
+    // === SMS History & Filter ===
+    private fun setHistoryFilter(filter: Int) {
+        currentFilter = filter
+        val buttons = listOf(
+            FILTER_ALL to filterAllBtn,
+            FILTER_UNFORWARDED to filterUnforwardedBtn,
+            FILTER_FORWARDED to filterForwardedBtn,
+        )
+        buttons.forEach { (id, view) ->
+            if (id == filter) {
+                view.setBackgroundResource(R.drawable.segmented_active_bg)
+                view.setTextColor(getColor(R.color.aurora_text_primary))
+                view.setTypeface(null, android.graphics.Typeface.BOLD)
+            } else {
+                view.background = null
+                view.setTextColor(getColor(R.color.aurora_text_secondary))
+                view.setTypeface(null, android.graphics.Typeface.NORMAL)
+            }
+        }
+        applyHistoryFilter()
+    }
+
+    private fun applyHistoryFilter() {
+        val totalCount = allSmsItems.size
+        val forwardedCount = allSmsItems.count { it.isForwarded }
+        val unforwardedCount = totalCount - forwardedCount
+
+        filterAllBtn.text = if (totalCount > 0) "全部 ($totalCount)" else "全部"
+        filterUnforwardedBtn.text = if (totalCount > 0) "未转发 ($unforwardedCount)" else "未转发"
+        filterForwardedBtn.text = if (totalCount > 0) "已转发 ($forwardedCount)" else "已转发"
+
+        val baseList = when (currentFilter) {
+            FILTER_UNFORWARDED -> allSmsItems.filter { !it.isForwarded }
+            FILTER_FORWARDED -> allSmsItems.filter { it.isForwarded }
+            else -> allSmsItems
+        }
+        val query = currentSearchQuery.lowercase(Locale.getDefault())
+        visibleSmsItems = if (query.isEmpty()) {
+            baseList
+        } else {
+            baseList.filter { item ->
+                val code = VerificationCodeExtractor.extract(item.body)
+                item.sender.lowercase(Locale.getDefault()).contains(query) ||
+                    item.body.lowercase(Locale.getDefault()).contains(query) ||
+                    code.lowercase(Locale.getDefault()).contains(query)
+            }
+        }
+        historyAdapter.updateItems(visibleSmsItems)
+        emptyStateLayout.visibility = if (visibleSmsItems.isEmpty()) View.VISIBLE else View.GONE
+        emptyStateText.text = if (query.isNotEmpty() && allSmsItems.isNotEmpty()) {
+            "未找到匹配“$currentSearchQuery”的短信"
+        } else {
+            getString(R.string.sms_history_empty)
+        }
+        requestSmsPermissionButton.visibility = View.GONE
+    }
+
     private fun checkPermissionAndLoadSms() {
         if (checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) {
+            requestSmsPermissionButton.visibility = View.GONE
             loadSmsFromInbox()
         } else {
-            requestPermissions(arrayOf(Manifest.permission.READ_SMS), REQUEST_READ_SMS_PERMISSION_TAB)
+            allSmsItems = emptyList()
+            visibleSmsItems = emptyList()
+            historyAdapter.updateItems(emptyList())
+            emptyStateLayout.visibility = View.VISIBLE
+            requestSmsPermissionButton.visibility = View.VISIBLE
         }
     }
 
     private fun loadSmsFromInbox() {
         loadingProgress.visibility = View.VISIBLE
-        emptyStateText.visibility = View.GONE
-        selectAllPanel.visibility = View.GONE
+        emptyStateLayout.visibility = View.GONE
 
         thread {
+            val forwardedIds = mutableSetOf<Long>()
+            val forwardedHashes = mutableSetOf<Int>()
+            runCatching {
+                val since90d = System.currentTimeMillis() - 90L * 24L * 60L * 60L * 1000L
+                SmsAgentDatabase.get(this).smsMessageDao().getRecentMessages(since90d).forEach { msg ->
+                    if (msg.status == SmsForwardStatus.SENT) {
+                        msg.systemSmsId?.let { forwardedIds.add(it) }
+                        forwardedHashes.add(msg.messageHash)
+                    }
+                }
+            }
+
             val list = mutableListOf<SmsHistoryItem>()
             val uri = Uri.parse("content://sms/inbox")
             val projection = arrayOf("_id", "address", "body", "date", "read")
@@ -413,7 +1185,18 @@ class MainActivity : Activity() {
                         val body = cursor.getString(bodyCol).orEmpty()
                         val timestamp = cursor.getLong(dateCol)
                         val isRead = cursor.getInt(readCol) == 1
-                        list.add(SmsHistoryItem(id, sender, body, timestamp, isRead))
+                        val hash = (sender.ifBlank { "未知号码" } + body).hashCode()
+                        val isForwarded = id in forwardedIds || hash in forwardedHashes
+                        list.add(
+                            SmsHistoryItem(
+                                id = id,
+                                sender = sender,
+                                body = body,
+                                timestamp = timestamp,
+                                isRead = isRead,
+                                isForwarded = isForwarded,
+                            ),
+                        )
                     }
                 }
             } catch (e: Exception) {
@@ -421,16 +1204,10 @@ class MainActivity : Activity() {
             }
 
             runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
                 loadingProgress.visibility = View.GONE
-                smsItems = list
-                historyAdapter.updateItems(smsItems)
-
-                if (list.isEmpty()) {
-                    emptyStateText.visibility = View.VISIBLE
-                } else {
-                    emptyStateText.visibility = View.GONE
-                    selectAllPanel.visibility = View.VISIBLE
-                }
+                allSmsItems = list
+                applyHistoryFilter()
             }
         }
     }
@@ -439,12 +1216,17 @@ class MainActivity : Activity() {
         if (selectedCount > 0) {
             forwardSelectedButton.isEnabled = true
             forwardSelectedButton.text = getString(R.string.sms_history_forward_selected, selectedCount)
+            forwardSelectedButton.setTextColor(getColor(R.color.aurora_cta_text))
         } else {
             forwardSelectedButton.isEnabled = false
             forwardSelectedButton.text = getString(R.string.sms_history_forward_none)
+            forwardSelectedButton.setTextColor(getColor(R.color.aurora_text_secondary))
         }
 
-        selectAllCheckbox.isChecked = selectedCount > 0 && selectedCount == smsItems.size
+        isAllSelected = selectedCount > 0 && selectedCount == visibleSmsItems.size
+        selectAllTextButton.text = getString(
+            if (isAllSelected) R.string.sms_history_unselect_all else R.string.sms_history_select_all,
+        )
     }
 
     private fun forwardSelectedSms() {
@@ -455,21 +1237,31 @@ class MainActivity : Activity() {
             val incomingSms = IncomingSms.fromRaw(
                 sender = item.sender,
                 body = item.body,
-                receivedAtMillis = item.timestamp
+                receivedAtMillis = item.timestamp,
+                systemSmsId = item.id,
             )
-            SmsDispatcher.dispatch(this, incomingSms, SmsSource.MANUAL)
+            SmsDispatcher.dispatch(this, incomingSms, SmsSource.MANUAL) {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        loadForwardAnalytics(animateCharts = false)
+                        if (currentTabIndex == TAB_HISTORY) {
+                            checkPermissionAndLoadSms()
+                        }
+                    }
+                }
+            }
         }
 
         Toast.makeText(
             this,
             getString(R.string.sms_history_forward_trigger_toast, selected.size),
-            Toast.LENGTH_LONG
+            Toast.LENGTH_LONG,
         ).show()
 
         historyAdapter.selectAll(false)
     }
 
-    // === TAB 4: 日志终端功能 ===
+    // === Console ===
     private fun renderConsole() {
         consoleOutput.text = EventLogStore.getConsoleText(this)
             .ifBlank { getString(R.string.console_empty) }
@@ -477,10 +1269,7 @@ class MainActivity : Activity() {
 
     private fun appendManualInput() {
         val text = consoleInput.text?.toString()?.trim().orEmpty()
-        if (text.isBlank()) {
-            return
-        }
-
+        if (text.isBlank()) return
         EventLogStore.append(this, "输入", text)
         consoleInput.text?.clear()
         renderConsole()
@@ -492,15 +1281,26 @@ class MainActivity : Activity() {
             Toast.makeText(this, R.string.console_empty, Toast.LENGTH_SHORT).show()
             return
         }
-
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.console_title), text))
         Toast.makeText(this, R.string.console_copied, Toast.LENGTH_SHORT).show()
     }
 
     private fun clearConsole() {
-        EventLogStore.clear(this)
-        renderConsole()
+        if (EventLogStore.getConsoleText(this).isBlank()) {
+            Toast.makeText(this, R.string.console_empty, Toast.LENGTH_SHORT).show()
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("清空调试日志")
+            .setMessage("确定清空当前全部本地调试日志吗？此操作不可撤销。")
+            .setPositiveButton("清空") { _, _ ->
+                EventLogStore.clear(this)
+                renderConsole()
+                Toast.makeText(this, "日志已清空", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("取消", null)
+            .show()
     }
 
     private fun exportConsole() {
@@ -509,7 +1309,6 @@ class MainActivity : Activity() {
             Toast.makeText(this, R.string.console_export_empty, Toast.LENGTH_SHORT).show()
             return
         }
-
         val timestamp = TimeFormatter.format(System.currentTimeMillis())
             .replace(" ", "_")
             .replace(":", "-")
@@ -538,14 +1337,12 @@ class MainActivity : Activity() {
             Toast.makeText(this, R.string.console_export_empty, Toast.LENGTH_SHORT).show()
             return
         }
-
         val success = runCatching {
             contentResolver.openOutputStream(targetUri)?.bufferedWriter(Charsets.UTF_8).use { writer ->
                 requireNotNull(writer) { "output stream unavailable" }
                 writer.write(text)
             }
         }.isSuccess
-
         Toast.makeText(
             this,
             if (success) R.string.console_export_success else R.string.console_export_failed,
@@ -553,34 +1350,34 @@ class MainActivity : Activity() {
         ).show()
     }
 
-    // === 辅助方法与常量 ===
-    private fun hasReceiveSmsPermission(): Boolean {
-        return checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
-    }
+    // === Helpers ===
+    private fun hasReceiveSmsPermission(): Boolean =
+        checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
 
-    private fun hasReadSmsPermission(): Boolean {
-        return checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
-    }
+    private fun hasReadSmsPermission(): Boolean =
+        checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
 
-    private fun hasPostNotificationsPermission(): Boolean {
-        return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+    private fun hasPostNotificationsPermission(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-    }
-
-    private fun permissionText(granted: Boolean): String {
-        return if (granted) {
-            getString(R.string.permission_granted)
-        } else {
-            getString(R.string.permission_denied)
-        }
-    }
 
     private fun isHttpUrl(value: String): Boolean {
+        if (value.isBlank() || value.any { it.isWhitespace() }) return false
         val uri = Uri.parse(value)
-        return (uri.scheme == "http" || uri.scheme == "https") && !uri.host.isNullOrBlank()
+        val scheme = uri.scheme?.lowercase(Locale.US)
+        return (scheme == "http" || scheme == "https") && !uri.host.isNullOrBlank()
     }
 
     private companion object {
+        private const val TAB_CONFIG = 0
+        private const val TAB_HISTORY = 1
+        private const val TAB_CONSOLE = 2
+        private const val TAB_ABOUT = 3
+
+        private const val FILTER_ALL = 0
+        private const val FILTER_UNFORWARDED = 1
+        private const val FILTER_FORWARDED = 2
+
         private const val RUNTIME_PERMISSIONS_REQUEST_CODE = 1001
         private const val REQUEST_READ_SMS_PERMISSION_TAB = 2002
         private const val REQUEST_EXPORT_LOG_TAB = 2003

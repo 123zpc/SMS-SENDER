@@ -5,8 +5,10 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.CheckBox
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.card.MaterialCardView
+import com.smsagent.sms.VerificationCodeExtractor
+import com.smsagent.ui.MotionUtils
 import com.smsagent.util.TimeFormatter
 
 data class SmsHistoryItem(
@@ -15,21 +17,25 @@ data class SmsHistoryItem(
     val body: String,
     val timestamp: Long,
     val isRead: Boolean,
-    var isSelected: Boolean = false
+    var isSelected: Boolean = false,
+    var isForwarded: Boolean = false,
 )
 
 class SmsHistoryAdapter(
     private var items: List<SmsHistoryItem>,
-    private val onSelectionChanged: (selectedCount: Int) -> Unit
+    private val onSelectionChanged: (selectedCount: Int) -> Unit,
 ) : RecyclerView.Adapter<SmsHistoryAdapter.ViewHolder>() {
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
-        val cardView: MaterialCardView = view.findViewById(R.id.smsCardView)
+        val rowRoot: View = view.findViewById(R.id.smsRowRoot)
         val checkbox: CheckBox = view.findViewById(R.id.smsCheckbox)
         val senderText: TextView = view.findViewById(R.id.smsSenderText)
         val timeText: TextView = view.findViewById(R.id.smsTimeText)
         val bodyText: TextView = view.findViewById(R.id.smsBodyText)
         val unreadDot: View = view.findViewById(R.id.unreadDot)
+        val tagRow: View = view.findViewById(R.id.smsTagRow)
+        val codeBadge: TextView = view.findViewById(R.id.smsCodeBadge)
+        val forwardBadge: TextView = view.findViewById(R.id.smsForwardBadge)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
@@ -40,48 +46,55 @@ class SmsHistoryAdapter(
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val item = items[position]
-        holder.senderText.text = item.sender
+        val context = holder.itemView.context
+
+        holder.senderText.text = item.sender.ifBlank { "未知号码" }
         holder.timeText.text = TimeFormatter.format(item.timestamp)
         holder.bodyText.text = item.body
         holder.checkbox.isChecked = item.isSelected
         holder.unreadDot.visibility = if (item.isRead) View.GONE else View.VISIBLE
 
-        val context = holder.itemView.context
-        val seedColor = context.getColor(R.color.seed)
-        val outlineColor = context.getColor(R.color.brand_outline)
-        val containerColor = context.getColor(R.color.brand_surface_container)
-        val selectedCardBg = context.getColor(R.color.header_panel_start)
-
-        if (item.isSelected) {
-            holder.cardView.strokeColor = seedColor
-            holder.cardView.setCardBackgroundColor(selectedCardBg)
+        val code = VerificationCodeExtractor.extract(item.body)
+        if (code.isNotBlank()) {
+            holder.codeBadge.visibility = View.VISIBLE
+            holder.codeBadge.text = "验证码 $code"
         } else {
-            holder.cardView.strokeColor = outlineColor
-            holder.cardView.setCardBackgroundColor(containerColor)
+            holder.codeBadge.visibility = View.GONE
         }
+
+        if (item.isForwarded) {
+            holder.forwardBadge.text = "已转发"
+            holder.forwardBadge.setTextColor(ContextCompat.getColor(context, R.color.aurora_emerald))
+            holder.forwardBadge.setBackgroundResource(R.drawable.pill_emerald)
+        } else {
+            holder.forwardBadge.text = "未转发"
+            holder.forwardBadge.setTextColor(ContextCompat.getColor(context, R.color.aurora_text_secondary))
+            holder.forwardBadge.setBackgroundResource(R.drawable.segmented_track_bg)
+        }
+        holder.tagRow.visibility = View.VISIBLE
+
+        holder.rowRoot.setBackgroundResource(
+            if (item.isSelected) R.drawable.glass_card_selected_bg else R.drawable.glass_card_bg,
+        )
+
+        MotionUtils.attachPressSpring(holder.rowRoot)
 
         val toggleSelection = {
             item.isSelected = !item.isSelected
             holder.checkbox.isChecked = item.isSelected
-            if (item.isSelected) {
-                holder.cardView.strokeColor = seedColor
-                holder.cardView.setCardBackgroundColor(selectedCardBg)
-            } else {
-                holder.cardView.strokeColor = outlineColor
-                holder.cardView.setCardBackgroundColor(containerColor)
-            }
+            holder.rowRoot.setBackgroundResource(
+                if (item.isSelected) R.drawable.glass_card_selected_bg else R.drawable.glass_card_bg,
+            )
             onSelectionChanged(getSelectedItems().size)
         }
 
         holder.checkbox.setOnClickListener { toggleSelection() }
-        holder.itemView.setOnClickListener { toggleSelection() }
+        holder.rowRoot.setOnClickListener { toggleSelection() }
     }
 
     override fun getItemCount(): Int = items.size
 
-    fun getSelectedItems(): List<SmsHistoryItem> {
-        return items.filter { it.isSelected }
-    }
+    fun getSelectedItems(): List<SmsHistoryItem> = items.filter { it.isSelected }
 
     fun selectAll(select: Boolean) {
         items.forEach { it.isSelected = select }

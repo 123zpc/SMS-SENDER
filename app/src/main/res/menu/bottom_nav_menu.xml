@@ -3,17 +3,17 @@
     <item
         android:id="@+id/nav_config"
         android:icon="@drawable/ic_link_24"
-        android:title="配置" />
+        android:title="@string/nav_config" />
     <item
         android:id="@+id/nav_history"
         android:icon="@drawable/ic_history_24"
-        android:title="历史" />
-    <item
-        android:id="@+id/nav_status"
-        android:icon="@drawable/ic_home_24"
-        android:title="信息" />
+        android:title="@string/nav_history" />
     <item
         android:id="@+id/nav_console"
         android:icon="@drawable/ic_terminal_24"
-        android:title="日志" />
+        android:title="@string/nav_console" />
+    <item
+        android:id="@+id/nav_status"
+        android:icon="@drawable/ic_settings_24"
+        android:title="@string/nav_about" />
 </menu>

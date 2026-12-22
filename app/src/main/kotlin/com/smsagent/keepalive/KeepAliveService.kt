@@ -15,6 +15,8 @@ import com.smsagent.MainActivity
 import com.smsagent.R
 import com.smsagent.observer.SmsObserver
 import com.smsagent.state.EventLogStore
+import com.smsagent.worker.KeepAliveWorker
+import com.smsagent.worker.SmsRetryWorker
 
 class KeepAliveService : Service() {
 
@@ -22,15 +24,36 @@ class KeepAliveService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        startAsForeground()
+        if (!startAsForeground()) {
+            stopSelf()
+            return
+        }
         registerSmsObserverIfPossible()
         EventLogStore.append(this, "KeepAlive", "低功耗前台服务已启动")
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startAsForeground()
+        if (!startAsForeground()) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         registerSmsObserverIfPossible()
+        KeepAliveWorker.schedule(applicationContext)
         return START_STICKY
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        EventLogStore.append(applicationContext, "KeepAlive", "应用任务被划掉，已安排看门狗恢复监听")
+        KeepAliveWorker.schedule(applicationContext)
+        SmsRetryWorker.enqueueOnConnected(applicationContext)
+        start(applicationContext)
+        super.onTaskRemoved(rootIntent)
+    }
+
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        EventLogStore.append(applicationContext, "KeepAlive", "前台服务达到系统时长上限，交由看门狗接管")
+        KeepAliveWorker.schedule(applicationContext)
+        stopSelf(startId)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -50,18 +73,29 @@ class KeepAliveService : Service() {
         smsObserver = SmsObserver.register(this)
     }
 
-    private fun startAsForeground() {
-        createNotificationChannel()
-        val notification = createNotification()
+    private fun startAsForeground(): Boolean {
+        return try {
+            createNotificationChannel()
+            val notification = createNotification()
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+            true
+        } catch (throwable: Throwable) {
+            Log.e(TAG, "Enter foreground mode failed", throwable)
+            EventLogStore.append(
+                this,
+                "KeepAlive",
+                "进入前台模式失败：${throwable.javaClass.name}",
             )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+            false
         }
     }
 
@@ -78,7 +112,7 @@ class KeepAliveService : Service() {
             setShowBadge(false)
             lockscreenVisibility = Notification.VISIBILITY_SECRET
         }
-        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
     }
 
     private fun createNotification(): Notification {

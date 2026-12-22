@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Unified dark developer aesthetic in night mode as well -->
+    <color name="aurora_canvas">#05070E</color>
+    <color name="aurora_glass">#CC0C1322</color>
+    <color name="aurora_glass_solid">#0E1526</color>
+    <color name="aurora_glass_selected">#E612203B</color>
+    <color name="aurora_glass_border">#202E4D</color>
+</resources>

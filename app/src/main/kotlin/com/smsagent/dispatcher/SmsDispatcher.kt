@@ -139,15 +139,17 @@ object SmsDispatcher {
 
 
 
-        // 3. 如果是广播 (BROADCAST) 或手动发送 (MANUAL)
-        val recentMessages = dao.getRecentMessages(currentTimeMillis - DEDUP_WINDOW_MILLIS)
-        val matchedEntity = findMatchedMessage(sms, recentMessages)
-        if (matchedEntity != null) {
-            EventLogStore.append(context, "SmsDispatcher", "${formatTraceLabel(traceId)} 广播去重：最近已有匹配记录 dbId=${matchedEntity.id}，当前状态为 ${matchedEntity.status}")
-            if (matchedEntity.status != SmsForwardStatus.SENT) {
-                forwardStoredMessage(context, dao, matchedEntity, source, traceId)
+        // 3. 如果是广播 (BROADCAST) 做 30s 去重；手动发送 (MANUAL) 直接执行以支持测试与主动重发
+        if (source != SmsSource.MANUAL) {
+            val recentMessages = dao.getRecentMessages(currentTimeMillis - DEDUP_WINDOW_MILLIS)
+            val matchedEntity = findMatchedMessage(sms, recentMessages)
+            if (matchedEntity != null) {
+                EventLogStore.append(context, "SmsDispatcher", "${formatTraceLabel(traceId)} 广播去重：最近已有匹配记录 dbId=${matchedEntity.id}，当前状态为 ${matchedEntity.status}")
+                if (matchedEntity.status != SmsForwardStatus.SENT) {
+                    forwardStoredMessage(context, dao, matchedEntity, source, traceId)
+                }
+                return
             }
-            return
         }
 
         // 全新短信入库并推送
@@ -203,11 +205,20 @@ object SmsDispatcher {
                 return@firstOrNull true
             }
             
-            // 2. 如果正文忽略空格后完全相同，或是包含关系
+            // 2. 如果正文忽略空格后完全相同，或同一发件人且较短正文足够长时存在包含关系（避免空串/短词误去重）
             val cleanSmsBody = sms.body.replace("\\s".toRegex(), "").lowercase()
             val cleanMsgBody = msg.body.replace("\\s".toRegex(), "").lowercase()
-            if (cleanSmsBody.contains(cleanMsgBody) || cleanMsgBody.contains(cleanSmsBody)) {
-                return@firstOrNull true
+            if (cleanSmsBody.isNotEmpty() && cleanMsgBody.isNotEmpty()) {
+                if (cleanSmsBody == cleanMsgBody) {
+                    return@firstOrNull true
+                }
+                val minLen = minOf(cleanSmsBody.length, cleanMsgBody.length)
+                if (minLen >= 10 &&
+                    isSameSender(sms.sender, msg.sender) &&
+                    (cleanSmsBody.contains(cleanMsgBody) || cleanMsgBody.contains(cleanSmsBody))
+                ) {
+                    return@firstOrNull true
+                }
             }
             
             // 3. 如果发件人相似，且内容高度一致
@@ -299,6 +310,11 @@ object SmsDispatcher {
         metadata: SmsForwardMetadata,
     ): BarkForwardResult {
         val powerManager = context.getSystemService(PowerManager::class.java)
+            ?: return BarkForwardClient.forwardSmsSync(
+                remoteApiTemplate = remoteApiTemplate,
+                sms = sms,
+                metadata = metadata,
+            )
         val wakeLock = powerManager.newWakeLock(
             PowerManager.PARTIAL_WAKE_LOCK,
             "SmsAgent:ForwardSms",
@@ -313,7 +329,7 @@ object SmsDispatcher {
             )
         } finally {
             if (wakeLock.isHeld) {
-                wakeLock.release()
+                runCatching { wakeLock.release() }
             }
         }
     }

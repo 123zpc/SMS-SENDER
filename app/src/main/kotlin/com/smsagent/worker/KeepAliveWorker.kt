@@ -1,0 +1,68 @@
+package com.smsagent.worker
+
+import android.content.Context
+import android.util.Log
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequest
+import androidx.work.WorkManager
+import androidx.work.Worker
+import androidx.work.WorkerParameters
+import com.smsagent.keepalive.KeepAliveService
+import com.smsagent.observer.SmsObserver
+import com.smsagent.state.EventLogStore
+import java.util.concurrent.TimeUnit
+
+/**
+ * 低功耗周期保活看门狗：每 30 分钟检查并拉起前台服务、补查漏掉的新短信。
+ */
+class KeepAliveWorker(
+    appContext: Context,
+    workerParams: WorkerParameters,
+) : Worker(appContext, workerParams) {
+
+    override fun doWork(): Result {
+        return try {
+            KeepAliveService.start(applicationContext)
+            val missed = SmsObserver.sweepMissedMessages(applicationContext)
+            if (missed > 0) {
+                EventLogStore.append(
+                    applicationContext,
+                    "KeepAlive",
+                    "看门狗补查到 $missed 条遗漏短信并提交转发",
+                )
+            }
+            Result.success()
+        } catch (throwable: Throwable) {
+            Log.e(TAG, "KeepAlive watchdog failed", throwable)
+            EventLogStore.append(
+                applicationContext,
+                "KeepAlive",
+                "看门狗任务异常：${throwable.javaClass.name}",
+            )
+            Result.retry()
+        }
+    }
+
+    companion object {
+        private const val TAG = "KeepAliveWorker"
+        private const val UNIQUE_WORK_NAME = "sms_agent_keep_alive_watchdog"
+        private const val INTERVAL_MINUTES = 30L
+
+        fun schedule(context: Context) {
+            runCatching {
+                val request = PeriodicWorkRequest.Builder(
+                    KeepAliveWorker::class.java,
+                    INTERVAL_MINUTES,
+                    TimeUnit.MINUTES,
+                ).build()
+                WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
+                    UNIQUE_WORK_NAME,
+                    ExistingPeriodicWorkPolicy.KEEP,
+                    request,
+                )
+            }.onFailure { throwable ->
+                Log.w(TAG, "Schedule keep alive worker failed", throwable)
+            }
+        }
+    }
+}

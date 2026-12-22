@@ -19,6 +19,13 @@ data class IncomingSms(
 
     companion object {
         fun fromMessages(messages: Array<out SmsMessage>, receivedAtMillis: Long): IncomingSms {
+            if (messages.isEmpty()) {
+                return IncomingSms(
+                    sender = UNKNOWN_SENDER,
+                    body = "",
+                    receivedAtMillis = receivedAtMillis,
+                )
+            }
             val firstMessage = messages.firstOrNull()
             val sender = firstMessage?.displayOriginatingAddress
                 ?: firstMessage?.originatingAddress

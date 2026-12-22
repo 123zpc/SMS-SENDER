@@ -2,6 +2,7 @@ package com.smsagent.worker
 
 import android.content.Context
 import android.util.Log
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
@@ -11,6 +12,7 @@ import androidx.work.Worker
 import androidx.work.WorkerParameters
 import com.smsagent.dispatcher.SmsDispatcher
 import com.smsagent.state.EventLogStore
+import java.util.concurrent.TimeUnit
 
 class SmsRetryWorker(
     appContext: Context,
@@ -29,13 +31,19 @@ class SmsRetryWorker(
                 "RetryWorker",
                 "补发任务异常：${throwable.javaClass.name}",
             )
-            Result.failure()
+            if (runAttemptCount < MAX_RETRY_ATTEMPTS) {
+                Result.retry()
+            } else {
+                Result.success()
+            }
         }
     }
 
     companion object {
         private const val TAG = "SmsRetryWorker"
         private const val UNIQUE_WORK_NAME = "sms_retry_when_network_connected"
+        private const val MAX_RETRY_ATTEMPTS = 4
+        private const val INITIAL_BACKOFF_SECONDS = 30L
 
         fun enqueueOnConnected(context: Context) {
             val constraints = Constraints.Builder()
@@ -43,6 +51,11 @@ class SmsRetryWorker(
                 .build()
             val request = OneTimeWorkRequest.Builder(SmsRetryWorker::class.java)
                 .setConstraints(constraints)
+                .setBackoffCriteria(
+                    BackoffPolicy.EXPONENTIAL,
+                    INITIAL_BACKOFF_SECONDS,
+                    TimeUnit.SECONDS,
+                )
                 .build()
 
             WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
