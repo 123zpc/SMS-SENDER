@@ -1,48 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Midnight Aurora Smoked Glass Palette -->
-    <color name="aurora_canvas">#060911</color>
-    <color name="aurora_glass">#CC0E1525</color>
-    <color name="aurora_glass_solid">#101829</color>
-    <color name="aurora_glass_selected">#E613213D</color>
-    <color name="aurora_glass_border">#233252</color>
-    <color name="aurora_glass_border_strong">#3B5998</color>
-    <color name="aurora_divider">#1E2B46</color>
+    <!-- Pure White Minimalist + Cool Blue/Indigo Palette -->
+    <color name="aurora_canvas">#F6F8FC</color>
+    <color name="aurora_canvas_top">#FFFFFF</color>
+    <color name="aurora_glass">#E6FFFFFF</color>
+    <color name="aurora_glass_solid">#E6FFFFFF</color>
+    <color name="aurora_glass_selected">#F0EFF6FF</color>
+    <color name="aurora_glass_border">#0F0F172A</color>
+    <color name="aurora_glass_border_strong">#1F0F172A</color>
+    <color name="aurora_divider">#120F172A</color>
 
-    <color name="aurora_text_primary">#F8FAFC</color>
-    <color name="aurora_text_secondary">#8E9DB5</color>
-    <color name="aurora_text_tertiary">#5B6B86</color>
-    <color name="aurora_chevron">#4B5E80</color>
-    <color name="aurora_nav_inactive">#7B8CA8</color>
+    <color name="aurora_text_primary">#0F172A</color>
+    <color name="aurora_text_secondary">#64748B</color>
+    <color name="aurora_text_tertiary">#94A3B8</color>
+    <color name="aurora_chevron">#94A3B8</color>
+    <color name="aurora_nav_inactive">#64748B</color>
 
-    <color name="aurora_accent">#60A5FA</color>
-    <color name="aurora_accent_bg">#1F60A5FA</color>
-    <color name="aurora_accent_border">#4460A5FA</color>
-    <color name="aurora_emerald">#34D399</color>
-    <color name="aurora_emerald_bg">#1F34D399</color>
-    <color name="aurora_amber">#FBBF24</color>
-    <color name="aurora_amber_bg">#1FFBBF24</color>
-    <color name="aurora_rose">#FB7185</color>
-    <color name="aurora_rose_bg">#1FFB7185</color>
-    <color name="aurora_indigo">#818CF8</color>
+    <color name="aurora_accent">#2563EB</color>
+    <color name="aurora_accent_dark">#1D4ED8</color>
+    <color name="aurora_accent_bg">#EFF6FF</color>
+    <color name="aurora_accent_border">#1F2563EB</color>
+    <color name="aurora_emerald">#10B981</color>
+    <color name="aurora_emerald_bg">#1410B981</color>
+    <color name="aurora_amber">#D97706</color>
+    <color name="aurora_amber_bg">#14D97706</color>
+    <color name="aurora_rose">#E11D48</color>
+    <color name="aurora_rose_bg">#12E11D48</color>
+    <color name="aurora_indigo">#6366F1</color>
 
     <!-- Primary CTA pill -->
-    <color name="aurora_cta_bg">#FFFFFF</color>
-    <color name="aurora_cta_text">#060911</color>
+    <color name="aurora_cta_bg">#2563EB</color>
+    <color name="aurora_cta_text">#FFFFFF</color>
 
-    <!-- Console surface -->
-    <color name="console_bg">#080C16</color>
-    <color name="console_text">#CBD5E1</color>
+    <!-- Console surface (clean light slate) -->
+    <color name="console_bg">#F8FAFC</color>
+    <color name="console_text">#1E293B</color>
     <color name="console_muted">#64748B</color>
 
     <!-- Compatibility aliases for shared drawables/legacy resources -->
     <color name="ios_bg_grouped">@color/aurora_canvas</color>
     <color name="ios_bg_card">@color/aurora_glass_solid</color>
-    <color name="ios_bg_input">#162036</color>
-    <color name="ios_bg_input_soft">#131C30</color>
+    <color name="ios_bg_input">#F1F5F9</color>
+    <color name="ios_bg_input_soft">#F1F5F9</color>
     <color name="ios_bg_selected">@color/aurora_glass_selected</color>
     <color name="ios_separator">@color/aurora_divider</color>
-    <color name="ios_tab_bar_bg">#CC0E1525</color>
+    <color name="ios_tab_bar_bg">#66FFFFFF</color>
     <color name="ios_label_primary">@color/aurora_text_primary</color>
     <color name="ios_label_secondary">@color/aurora_text_secondary</color>
     <color name="ios_label_tertiary">@color/aurora_text_tertiary</color>
@@ -56,16 +58,16 @@
     <color name="ios_red">@color/aurora_rose</color>
     <color name="ios_red_bg">@color/aurora_rose_bg</color>
     <color name="ios_indigo">@color/aurora_indigo</color>
-    <color name="ios_gray_badge">#334155</color>
-    <color name="ios_switch_track_off">#1E293B</color>
+    <color name="ios_gray_badge">#E2E8F0</color>
+    <color name="ios_switch_track_off">#CBD5E1</color>
 
     <color name="accent">@color/aurora_accent</color>
-    <color name="accent_on">#060911</color>
+    <color name="accent_on">#FFFFFF</color>
     <color name="accent_container">@color/aurora_accent_bg</color>
-    <color name="accent_container_on">@color/aurora_accent</color>
+    <color name="accent_container_on">@color/aurora_accent_dark</color>
     <color name="bg_canvas">@color/aurora_canvas</color>
-    <color name="bg_surface">@color/aurora_glass_solid</color>
-    <color name="bg_surface_tonal">#131C30</color>
+    <color name="bg_surface">#FFFFFF</color>
+    <color name="bg_surface_tonal">#F1F5F9</color>
     <color name="bg_selected">@color/aurora_glass_selected</color>
     <color name="divider">@color/aurora_divider</color>
     <color name="text_primary">@color/aurora_text_primary</color>
@@ -83,10 +85,10 @@
     <color name="brand_surface">@color/aurora_canvas</color>
     <color name="brand_surface_container">@color/aurora_glass_solid</color>
     <color name="brand_outline">@color/aurora_glass_border</color>
-    <color name="header_panel_start">@color/aurora_glass_solid</color>
+    <color name="header_panel_start">@color/aurora_canvas_top</color>
     <color name="header_panel_end">@color/aurora_canvas</color>
     <color name="console_background">@color/console_bg</color>
-    <color name="console_toolbar">@color/aurora_glass_solid</color>
+    <color name="console_toolbar">#FFFFFF</color>
     <color name="console_accent">@color/aurora_accent</color>
     <color name="console_warning">@color/aurora_rose</color>
 </resources>

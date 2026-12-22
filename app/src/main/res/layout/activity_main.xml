@@ -291,10 +291,11 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="2dp"
-                                    android:fontFamily="monospace"
+                                    android:fontFeatureSettings="tnum"
+                                    android:includeFontPadding="false"
                                     android:text="0"
                                     android:textColor="@color/aurora_text_primary"
-                                    android:textSize="34sp"
+                                    android:textSize="42sp"
                                     android:textStyle="bold" />
                             </LinearLayout>
 
@@ -328,8 +329,9 @@
                         <com.smsagent.ui.SparklineAreaView
                             android:id="@+id/sparklineAreaView"
                             android:layout_width="match_parent"
-                            android:layout_height="84dp"
-                            android:layout_marginTop="10dp" />
+                            android:layout_height="76dp"
+                            android:layout_marginTop="12dp"
+                            android:visibility="gone" />
                     </LinearLayout>
 
                     <!-- Dual Metric Pills -->
@@ -449,13 +451,13 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:hint="@string/remote_api_label"
-                            app:boxBackgroundColor="#0A101E"
-                            app:boxCornerRadiusBottomEnd="12dp"
-                            app:boxCornerRadiusBottomStart="12dp"
-                            app:boxCornerRadiusTopEnd="12dp"
-                            app:boxCornerRadiusTopStart="12dp"
+                            app:boxBackgroundColor="#F1F5F9"
+                            app:boxCornerRadiusBottomEnd="14dp"
+                            app:boxCornerRadiusBottomStart="14dp"
+                            app:boxCornerRadiusTopEnd="14dp"
+                            app:boxCornerRadiusTopStart="14dp"
                             app:boxStrokeColor="@color/aurora_accent"
-                            app:boxStrokeWidth="0.8dp"
+                            app:boxStrokeWidth="0dp"
                             app:boxStrokeWidthFocused="1.2dp"
                             app:endIconMode="clear_text"
                             app:helperText="@string/remote_api_helper">
@@ -464,17 +466,17 @@
                                 android:id="@+id/barkApiInput"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:fontFamily="monospace"
+                                android:fontFamily="sans-serif"
                                 android:inputType="textUri|textNoSuggestions"
                                 android:maxLines="3"
                                 android:textColor="@color/aurora_text_primary"
-                                android:textSize="13sp" />
+                                android:textSize="13.5sp" />
                         </com.google.android.material.textfield.TextInputLayout>
 
                         <HorizontalScrollView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
+                            android:layout_marginTop="14dp"
                             android:scrollbars="none">
 
                             <LinearLayout
@@ -492,7 +494,7 @@
                                     android:paddingHorizontal="10dp"
                                     android:paddingVertical="5dp"
                                     android:text="{title}"
-                                    android:textColor="@color/aurora_accent"
+                                    android:textColor="@color/aurora_accent_dark"
                                     android:textSize="11.5sp"
                                     android:textStyle="bold" />
 
@@ -506,7 +508,7 @@
                                     android:paddingHorizontal="10dp"
                                     android:paddingVertical="5dp"
                                     android:text="{code}"
-                                    android:textColor="@color/aurora_accent"
+                                    android:textColor="@color/aurora_accent_dark"
                                     android:textSize="11.5sp"
                                     android:textStyle="bold" />
 
@@ -520,7 +522,7 @@
                                     android:paddingHorizontal="10dp"
                                     android:paddingVertical="5dp"
                                     android:text="{sender}"
-                                    android:textColor="@color/aurora_accent"
+                                    android:textColor="@color/aurora_accent_dark"
                                     android:textSize="11.5sp"
                                     android:textStyle="bold" />
 
@@ -534,7 +536,7 @@
                                     android:paddingHorizontal="10dp"
                                     android:paddingVertical="5dp"
                                     android:text="{body}"
-                                    android:textColor="@color/aurora_accent"
+                                    android:textColor="@color/aurora_accent_dark"
                                     android:textSize="11.5sp"
                                     android:textStyle="bold" />
 
@@ -547,7 +549,7 @@
                                     android:paddingHorizontal="10dp"
                                     android:paddingVertical="5dp"
                                     android:text="{time}"
-                                    android:textColor="@color/aurora_accent"
+                                    android:textColor="@color/aurora_accent_dark"
                                     android:textSize="11.5sp"
                                     android:textStyle="bold" />
                             </LinearLayout>
@@ -556,36 +558,38 @@
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="14dp"
+                            android:layout_marginTop="18dp"
                             android:orientation="horizontal">
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/saveBarkApiButton"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
+                                style="@style/Widget.Material3.Button"
                                 android:layout_width="0dp"
                                 android:layout_height="44dp"
-                                android:layout_marginEnd="8dp"
-                                android:layout_weight="1"
+                                android:layout_marginEnd="10dp"
+                                android:layout_weight="1.1"
+                                android:background="@drawable/pill_white_primary"
                                 android:insetTop="0dp"
                                 android:insetBottom="0dp"
                                 android:text="@string/save_remote_api"
-                                android:textColor="@color/aurora_text_primary"
+                                android:textColor="@color/aurora_cta_text"
                                 android:textSize="13.5sp"
+                                android:textStyle="bold"
+                                app:backgroundTint="@null"
                                 app:cornerRadius="999dp"
-                                app:strokeColor="@color/aurora_glass_border_strong"
-                                app:strokeWidth="1dp" />
+                                app:elevation="0dp" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/sendTestForwardButton"
                                 style="@style/Widget.Material3.Button"
                                 android:layout_width="0dp"
                                 android:layout_height="44dp"
-                                android:layout_weight="1.15"
-                                android:background="@drawable/pill_white_primary"
+                                android:layout_weight="1"
+                                android:background="@drawable/pill_secondary_soft"
                                 android:insetTop="0dp"
                                 android:insetBottom="0dp"
                                 android:text="发送测试转发"
-                                android:textColor="@color/aurora_cta_text"
+                                android:textColor="@color/aurora_accent_dark"
                                 android:textSize="13.5sp"
                                 android:textStyle="bold"
                                 app:backgroundTint="@null"
@@ -1520,14 +1524,14 @@
         android:minHeight="62dp"
         app:adaptiveTint="false"
         app:backdropSourceId="@id/liquidGlassBackdrop"
-        app:bevelWidth="14dp"
-        app:blurAmount="0.06"
+        app:bevelWidth="12dp"
+        app:blurAmount="0.08"
         app:cornerRadius="999dp"
-        app:dispersionStrength="0.22"
+        app:dispersionStrength="0.14"
         app:glassMaterial="regular"
-        app:glassTint="#330E1525"
-        app:refractionHeight="18dp"
-        app:saturation="135"
+        app:glassTint="#66FFFFFF"
+        app:refractionHeight="14dp"
+        app:saturation="145"
         app:sensorHighlight="true" />
 
 </FrameLayout>
