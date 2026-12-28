@@ -30,14 +30,16 @@ class AuroraBackgroundView @JvmOverloads constructor(
 
     private val basePaint = Paint(Paint.DITHER_FLAG)
 
-    // Soft pastel washes on white (very low alpha to keep canvas clean and airy)
+    // Soft pastel washes on white. The previous alphas (≈9% center) were invisible
+    // on a white canvas, so the background read as plain white; roughly doubled
+    // here so the aurora is actually visible while staying airy.
     private val wash1Shader = RadialGradient(
         0f,
         0f,
         1f,
         intArrayOf(
-            Color.parseColor("#183B82F6"),
-            Color.parseColor("#0860A5FA"),
+            Color.parseColor("#303B82F6"),
+            Color.parseColor("#1460A5FA"),
             Color.TRANSPARENT,
         ),
         floatArrayOf(0f, 0.55f, 1f),
@@ -48,8 +50,8 @@ class AuroraBackgroundView @JvmOverloads constructor(
         0f,
         1f,
         intArrayOf(
-            Color.parseColor("#146366F1"),
-            Color.parseColor("#068B5CF6"),
+            Color.parseColor("#286366F1"),
+            Color.parseColor("#0C8B5CF6"),
             Color.TRANSPARENT,
         ),
         floatArrayOf(0f, 0.55f, 1f),
@@ -60,7 +62,7 @@ class AuroraBackgroundView @JvmOverloads constructor(
         0f,
         1f,
         intArrayOf(
-            Color.parseColor("#120EA5E9"),
+            Color.parseColor("#240EA5E9"),
             Color.TRANSPARENT,
         ),
         floatArrayOf(0f, 1f),
