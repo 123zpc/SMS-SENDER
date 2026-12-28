@@ -1634,13 +1634,14 @@
         app:adaptiveTint="false"
         app:backdropSourceId="@id/liquidGlassBackdrop"
         app:bevelWidth="12dp"
-        app:blurAmount="0.18"
+        app:blurAmount="0.12"
         app:cornerRadius="999dp"
         app:dispersionStrength="0.08"
         app:glassMaterial="regular"
         app:glassTint="@color/liquid_glass_tab_tint"
+        app:glassTintStrength="0.95"
         app:refractionHeight="14dp"
-        app:saturation="110"
+        app:saturation="100"
         app:sensorHighlight="true" />
 
 </FrameLayout>

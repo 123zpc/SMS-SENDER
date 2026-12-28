@@ -125,5 +125,9 @@
     <string name="update_downloading">正在下载更新…</string>
     <string name="update_download_started">开始下载更新，完成后会弹出安装</string>
     <string name="update_install_open_failed">无法打开安装界面，请到文件管理器手动安装下载好的 APK</string>
+    <string name="update_download_progress">正在下载… %1$d%%</string>
+    <string name="update_download_failed">下载失败，请重试</string>
+    <string name="update_download_complete_title">更新已下载</string>
+    <string name="update_download_complete_text">点击安装新版本</string>
     <string name="about_footer">SMS SENDER · 开发者 ZPC</string>
 </resources>

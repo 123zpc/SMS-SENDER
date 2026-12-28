@@ -1,22 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  应用内 Logo：白色实心纸飞机，用于关于页蓝渐变底上。
-  与桌面图标同一造型，只是颜色反相（白飞机 / 蓝底）。
+  应用内 Logo：关于页蓝渐变底上的白飞机 + 蓝折痕。
+  形状读 ic_plane / ic_plane_fold，和桌面图标同一处改。
 -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <!-- 主体纸飞机 - 实心填充 -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M82,26 L26,54 L50,64 L60,82 L82,26 Z" />
-    <!-- 纸飞机折痕线 -->
-    <path
-        android:fillColor="@android:color/transparent"
-        android:pathData="M82,26 L50,64"
-        android:strokeColor="#2563EB"
-        android:strokeLineCap="round"
-        android:strokeWidth="4" />
-</vector>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:width="56dp"
+        android:height="56dp"
+        android:drawable="@drawable/ic_plane"
+        android:gravity="center" />
+    <item
+        android:width="56dp"
+        android:height="56dp"
+        android:drawable="@drawable/ic_plane_fold"
+        android:gravity="center"
+        android:tint="#2563EB" />
+</layer-list>

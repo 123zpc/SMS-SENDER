@@ -2,6 +2,7 @@ package com.smsagent
 
 import android.Manifest
 import android.animation.ObjectAnimator
+import android.app.DownloadManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -11,6 +12,8 @@ import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
@@ -19,6 +22,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.ImageButton
+import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.Switch
 import android.widget.TextView
@@ -213,8 +217,10 @@ class MainActivity : AppCompatActivity() {
         KeepAliveWorker.schedule(this)
         KeepAliveService.start(this)
 
-        auroraBackgroundView.setTabFocus(TAB_CONFIG, 4, animate = false)
-        switchTab(TAB_CONFIG, animate = false)
+        // 系统外观切换（深色/浅色）会重建 Activity；不记 tab 的话每次重建都回配置页。
+        val startTab = savedInstanceState?.getInt(KEY_CURRENT_TAB, TAB_CONFIG) ?: TAB_CONFIG
+        auroraBackgroundView.setTabFocus(startTab, 4, animate = false)
+        switchTab(startTab, animate = false)
         loadForwardAnalytics(animateCharts = true)
 
         if (!hasMissingStandardPermissions()) {
@@ -272,6 +278,13 @@ class MainActivity : AppCompatActivity() {
                 runCatching { SmsObserver.sweepMissedMessages(this) }
             }
         }
+        // 电池白名单是系统异步落盘的：刚从设置页回来时 PowerManager 可能还返回旧值，
+        // 徽章会晚一会儿才变。回来时顺手约一次 1.5 秒后的复查，值变了就立即刷新。
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (!isFinishing && !isDestroyed && currentTabIndex == TAB_ABOUT) {
+                renderAboutState()
+            }
+        }, 1500)
     }
 
     override fun onPause() {
@@ -288,6 +301,11 @@ class MainActivity : AppCompatActivity() {
         statusDotPulse = null
         heroDotPulse = null
         super.onDestroy()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putInt(KEY_CURRENT_TAB, currentTabIndex)
+        super.onSaveInstanceState(outState)
     }
 
     private fun bindViews() {
@@ -1014,7 +1032,8 @@ class MainActivity : AppCompatActivity() {
         if (MiuiPermissionHelper.isMiuiDevice()) {
             val granted = MiuiPermissionHelper.hasNotificationSmsPermission(this)
             applyMiuiBadge(miuiNotificationSmsValue, granted)
-            openMiuiRow.isEnabled = granted != true
+            // 这一行不要禁用：权限已开时禁用会让点击完全没反应，
+            // 连“已开启”的提示都出不来；点的反馈在 openMiuiNotificationSmsSettings 里。
         }
     }
 
@@ -1204,28 +1223,53 @@ class MainActivity : AppCompatActivity() {
             append(info.changelog)
         }
 
+        // 下载进度条：点“下载 APK”后才出现，边下边走；下载器只在通知栏显示进度，
+        // 弹框里原来什么都没有，看起来就像没在下载。
+        val density = resources.displayMetrics.density
+        val progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = 0
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        }
+        val progressText = TextView(this).apply {
+            textSize = 13f
+            setTextColor(getColor(R.color.aurora_text_secondary))
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = (8 * density).toInt() }
+        }
+        val progressLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(
+                (24 * density).toInt(),
+                (4 * density).toInt(),
+                (24 * density).toInt(),
+                (4 * density).toInt(),
+            )
+            addView(progressBar)
+            addView(progressText)
+        }
+
+        val handler = Handler(Looper.getMainLooper())
+        var pollRunnable: Runnable? = null
+
         val builder = MaterialAlertDialogBuilder(this)
             .setTitle(getString(R.string.update_dialog_title, info.tagName))
             .setMessage(message)
+            .setView(progressLayout)
             .setPositiveButton(
                 if (info.apkDownloadUrl != null) {
                     R.string.update_dialog_download
                 } else {
                     R.string.update_dialog_open_release
                 },
-            ) { _, _ ->
-                val apkUrl = info.apkDownloadUrl
-                if (apkUrl != null) {
-                    // 应用内下载，完成后直接弹出安装（同签名升级，配置和数据保留）。
-                    UpdateInstaller.downloadAndInstall(
-                        this,
-                        apkUrl,
-                        "SMS-SENDER-${info.tagName}.apk",
-                    )
-                } else {
-                    openUrl(info.htmlUrl)
-                }
-            }
+            ) { _, _ -> }
             .setNegativeButton(R.string.update_dialog_later, null)
 
         if (isManual && info.apkDownloadUrl != null) {
@@ -1238,7 +1282,66 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        builder.show()
+        val dialog = builder.show()
+        // 默认点确定就关弹框；这里要留着弹框走进度条，所以接管确定按钮的点击。
+        val downloadButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        downloadButton?.setOnClickListener {
+            val apkUrl = info.apkDownloadUrl
+            if (apkUrl == null) {
+                openUrl(info.htmlUrl)
+                dialog.dismiss()
+                return@setOnClickListener
+            }
+            downloadButton.isEnabled = false
+            progressBar.visibility = View.VISIBLE
+            progressText.visibility = View.VISIBLE
+            progressText.text = getString(R.string.update_download_progress, 0)
+            // 应用内下载，完成后直接弹出安装（同签名升级，配置和数据保留）。
+            val downloadId = UpdateInstaller.downloadAndInstall(
+                this,
+                apkUrl,
+                "SMS-SENDER-${info.tagName}.apk",
+            )
+            pollRunnable = object : Runnable {
+                override fun run() {
+                    val progress = UpdateInstaller.queryProgress(this@MainActivity, downloadId)
+                    if (progress == null) {
+                        progressText.text = getString(R.string.update_download_failed)
+                        downloadButton.isEnabled = true
+                        return
+                    }
+                    val (downloaded, total, status) = progress
+                    when (status) {
+                        DownloadManager.STATUS_SUCCESSFUL -> {
+                            // 下载完成：安装由下载完成的接收器弹出，这里只关弹框。
+                            dialog.dismiss()
+                        }
+                        DownloadManager.STATUS_FAILED -> {
+                            progressText.text = getString(R.string.update_download_failed)
+                            downloadButton.isEnabled = true
+                            Toast.makeText(
+                                this@MainActivity,
+                                R.string.update_download_failed,
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                        else -> {
+                            if (total > 0) {
+                                val pct = ((downloaded * 100) / total).toInt().coerceIn(0, 100)
+                                progressBar.progress = pct
+                                progressText.text =
+                                    getString(R.string.update_download_progress, pct)
+                            }
+                            handler.postDelayed(this, 500)
+                        }
+                    }
+                }
+            }
+            handler.postDelayed(pollRunnable!!, 300)
+        }
+        dialog.setOnDismissListener {
+            pollRunnable?.let { handler.removeCallbacks(it) }
+        }
     }
 
     private fun openUrl(url: String) {
@@ -1656,6 +1759,8 @@ class MainActivity : AppCompatActivity() {
         private const val FILTER_ALL = 0
         private const val FILTER_UNFORWARDED = 1
         private const val FILTER_FORWARDED = 2
+
+        private const val KEY_CURRENT_TAB = "current_tab"
 
         private const val RUNTIME_PERMISSIONS_REQUEST_CODE = 1001
         private const val REQUEST_READ_SMS_PERMISSION_TAB = 2002
