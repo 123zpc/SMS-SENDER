@@ -35,9 +35,9 @@ object UpdateChecker {
         return try {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
                 ?.takeIf { it.isNotBlank() }
-                ?: "1.3.3"
+                ?: "dev"
         } catch (_: Exception) {
-            "1.3.3"
+            "dev"
         }
     }
 

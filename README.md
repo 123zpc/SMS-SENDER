@@ -1,9 +1,9 @@
 # SMS SENDER
 
 [![Android Build](https://github.com/123zpc/SMS-SENDER/actions/workflows/android-build.yml/badge.svg)](https://github.com/123zpc/SMS-SENDER/actions)
-[![Release Version](https://img.shields.io/badge/release-v1.3.2-blue.svg)](https://github.com/123zpc/SMS-SENDER/releases)
+[![Release](https://img.shields.io/github/v/release/123zpc/SMS-SENDER)](https://github.com/123zpc/SMS-SENDER/releases)
 
-Android 短信自动转发应用。收到短信后按配置的 HTTP API 转发出去，支持验证码提取和失败补偿重发。当前版本 v1.3.2，纯白极简界面，支持浅色 / 深色主题切换。
+Android 短信自动转发应用。收到短信后按配置的 HTTP API 转发出去，支持验证码提取和失败补偿重发。纯白极简界面，支持浅色 / 深色主题切换。
 
 ## 功能
 
@@ -19,7 +19,7 @@ Android 短信自动转发应用。收到短信后按配置的 HTTP API 转发�
 
 ## 安装与更新
 
-从 [Releases](https://github.com/123zpc/SMS-SENDER/releases) 下载最新版 `SMS-SENDER.apk` 安装。最低支持 Android 8.0（API 26）。
+从 [Releases](https://github.com/123zpc/SMS-SENDER/releases) 下载最新版 APK 安装，文件名带版本号（例如 `SMS-SENDER-v1.3.3.apk`）。最低支持 Android 8.0（API 26）。
 
 - 应用内更新：打开配置页 →「版本与更新」→「检查更新」，有新版时会弹出下载提示。点「下载 APK」后应用内下载，完成后直接弹出安装；同签名升级会保留配置和数据，直接替换。
 - 更新检查调用 GitHub Releases 接口；若提示请求频率受限，是 GitHub 对未登录请求的次数限制，稍后再试即可。v1.3.3 起更新检查首选 `releases/latest` 跳转（不占 API 次数），只有发现新版、需要更新日志时才调一次接口。
@@ -79,11 +79,13 @@ GitHub Actions（`.github/workflows/android-build.yml`）：
 - 推送到 `main` / `develop` 分支：只构建，打包产物上传为 artifact，不发版。
 - 推送 `v*` 标签：构建后自动创建正式 Release，附带按版本命名的 APK 与 SHA-256 校验文件。
 
+版本号只从 tag 来（BlueLink 模式）：构建时取 tag 去掉 `v` 当 versionName（例如 `v1.3.4` → `1.3.4`），versionCode 由版本号算出；发版只打 tag，不改代码。tag 必须是 `vX.Y.Z` 格式，否则构建直接失败。
+
 发版流程：先合入 `main`，再打标签并推送，例如：
 
 ```bash
-git tag v1.3.3
-git push origin v1.3.3
+git tag v1.3.4
+git push origin v1.3.4
 ```
 
 应用内更新读取的是 `releases/latest`，只有正式 Release 能被已安装用户收到。

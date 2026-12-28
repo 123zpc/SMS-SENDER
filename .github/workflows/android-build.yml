@@ -35,8 +35,19 @@ jobs:
         run: |
           printf '%s' "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > release.keystore
 
+      # 版本号只从 tag 来：tag 必须是 vX.Y.Z，否则直接红灯，不许静默出一个
+      # versionName 是 dev 的包再挂到 Release 上。
+      - name: Validate release tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          if [[ ! "${GITHUB_REF_NAME}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "标签格式不对：${GITHUB_REF_NAME}，必须是 vX.Y.Z（例如 v1.3.4），版本号从 tag 来"
+            exit 1
+          fi
+
       - name: Assemble APK
         env:
+          APP_VERSION: ${{ github.ref_name }}
           KEYSTORE_FILE: ${{ github.workspace }}/release.keystore
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}

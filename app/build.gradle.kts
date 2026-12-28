@@ -7,12 +7,26 @@ android {
     namespace = "com.smsagent"
     compileSdk = 36
 
+    // 版本号只从 tag 来（BlueLink 模式）：发版只打 tag，不改代码。
+    // CI 在 tag 构建时把 tag 传进来（APP_VERSION，如 v1.3.4），取掉 v
+    // 当 versionName；versionCode 由版本号算出（主*1000000 + 次*1000 + 修订）。
+    // 分支构建没有 tag，版本号就是 dev——debug 包本来也不发版。
+    val appVersionTag = System.getenv("APP_VERSION")?.trim().orEmpty()
+    val appVersionParts = appVersionTag.removePrefix("v").removePrefix("V")
+        .split(".").mapNotNull { it.toIntOrNull() }
+    val appVersionName = if (appVersionParts.size == 3) appVersionParts.joinToString(".") else "dev"
+    val appVersionCode = if (appVersionParts.size == 3) {
+        appVersionParts[0] * 1_000_000 + appVersionParts[1] * 1_000 + appVersionParts[2]
+    } else {
+        1
+    }
+
     defaultConfig {
         applicationId = "com.smsagent"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "1.3.3"
+        versionCode = appVersionCode
+        versionName = appVersionName
     }
 
     compileOptions {
