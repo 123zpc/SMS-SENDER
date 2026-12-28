@@ -12,6 +12,8 @@ import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
 import android.view.animation.DecelerateInterpolator
+import androidx.core.content.ContextCompat
+import com.smsagent.R
 
 /**
  * Light-canvas smooth blue/indigo area chart (zero third-party dependencies).
@@ -40,7 +42,7 @@ class SparklineAreaView @JvmOverloads constructor(
 
     private val baselinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        color = Color.parseColor("#140F172A")
+        color = ContextCompat.getColor(context, R.color.chart_baseline)
     }
 
     private val dotHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

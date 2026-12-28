@@ -2,6 +2,7 @@ package com.smsagent.ui
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -85,15 +86,21 @@ class AuroraBackgroundView @JvmOverloads constructor(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
+        val isNight = isNightMode()
         basePaint.shader = LinearGradient(
             0f,
             0f,
             0f,
             h.toFloat().coerceAtLeast(1f),
-            Color.parseColor("#FFFFFF"),
-            Color.parseColor("#F6F8FC"),
+            Color.parseColor(if (isNight) "#0B1220" else "#FFFFFF"),
+            Color.parseColor(if (isNight) "#0F172A" else "#F6F8FC"),
             Shader.TileMode.CLAMP,
         )
+    }
+
+    private fun isNightMode(): Boolean {
+        val mask = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        return mask == Configuration.UI_MODE_NIGHT_YES
     }
 
     fun startMotion() {

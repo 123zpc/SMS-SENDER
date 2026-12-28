@@ -11,6 +11,8 @@ import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
 import android.view.animation.OvershootInterpolator
+import androidx.core.content.ContextCompat
+import com.smsagent.R
 
 /**
  * Light-canvas rounded bar chart drawn directly on Canvas.
@@ -32,7 +34,7 @@ class HourlyBarChartView @JvmOverloads constructor(
     }
     private val emptySlotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = Color.parseColor("#E2E8F0")
+        color = ContextCompat.getColor(context, R.color.chart_track)
     }
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
