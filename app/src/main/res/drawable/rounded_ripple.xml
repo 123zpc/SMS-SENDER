@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 按压水波纹：20dp 圆角遮罩，与圆角卡片（glass_card_bg）贴合。
+     直接用 ?attr/selectableItemBackground 做 foreground 时水波纹是方形，
+     会从卡片的圆角处溢出来。 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="?attr/colorControlHighlight">
+    <item android:id="@android:id/mask">
+        <shape android:shape="rectangle">
+            <corners android:radius="20dp" />
+            <solid android:color="#FFFFFF" />
+        </shape>
+    </item>
+</ripple>
