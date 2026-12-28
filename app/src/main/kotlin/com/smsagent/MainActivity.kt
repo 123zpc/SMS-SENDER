@@ -43,6 +43,7 @@ import com.smsagent.keepalive.KeepAliveService
 import com.smsagent.sms.IncomingSms
 import com.smsagent.sms.VerificationCodeExtractor
 import com.smsagent.state.AgentStateStore
+import com.smsagent.ui.Haptics
 import com.smsagent.state.EventLogStore
 import com.smsagent.ui.AntigravityParticleView
 import com.smsagent.ui.AuroraBackgroundView
@@ -103,6 +104,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var lastForwardResultDetail: TextView
     private var lastForwardDetailExpanded: Boolean = false
     private var lastForwardRendered: String = ""
+    private var forwardHapticsArmed: Boolean = false
     private lateinit var themeSegmentSystem: TextView
     private lateinit var themeSegmentLight: TextView
     private lateinit var themeSegmentDark: TextView
@@ -172,6 +174,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var updateCheckSpinner: ProgressBar
     private lateinit var updateStatusBadge: TextView
     private lateinit var autoCheckUpdateSwitch: Switch
+    private lateinit var hapticsSwitch: Switch
     private lateinit var githubRow: View
 
     // Motion & state
@@ -220,6 +223,7 @@ class MainActivity : AppCompatActivity() {
         if (UpdatePreferences.shouldAutoCheckNow(this)) {
             performUpdateCheck(isManual = false)
         }
+        forwardHapticsArmed = true
     }
 
 
@@ -379,6 +383,7 @@ class MainActivity : AppCompatActivity() {
         updateCheckSpinner = findViewById(R.id.updateCheckSpinner)
         updateStatusBadge = findViewById(R.id.updateStatusBadge)
         autoCheckUpdateSwitch = findViewById(R.id.autoCheckUpdateSwitch)
+        hapticsSwitch = findViewById(R.id.hapticsSwitch)
         githubRow = findViewById(R.id.githubRow)
     }
 
@@ -412,10 +417,10 @@ class MainActivity : AppCompatActivity() {
             }
             override fun afterTextChanged(s: Editable?) = Unit
         })
-        saveBarkApiButton.setOnClickListener { saveBarkApiUrl() }
-        sendTestForwardButton.setOnClickListener { sendTestForward() }
-        retryFailedButton.setOnClickListener { retryFailedMessagesNow() }
-        openAppSettingsRow.setOnClickListener { openAppSettings() }
+        saveBarkApiButton.setOnClickListener { Haptics.tick(this); saveBarkApiUrl() }
+        sendTestForwardButton.setOnClickListener { Haptics.tick(this); sendTestForward() }
+        retryFailedButton.setOnClickListener { Haptics.tick(this); retryFailedMessagesNow() }
+        openAppSettingsRow.setOnClickListener { Haptics.tick(this); openAppSettings() }
 
         MotionUtils.attachPressSpring(saveBarkApiButton)
         MotionUtils.attachPressSpring(sendTestForwardButton)
@@ -432,19 +437,20 @@ class MainActivity : AppCompatActivity() {
         )
         placeholderBindings.forEach { (viewId, token) ->
             val chip = findViewById<TextView>(viewId)
-            chip.setOnClickListener { insertPlaceholder(token) }
+            chip.setOnClickListener { Haptics.tick(this); insertPlaceholder(token) }
             MotionUtils.attachPressSpring(chip)
         }
 
         if (MiuiPermissionHelper.isMiuiDevice()) {
             miuiQuickRow.visibility = View.VISIBLE
-            openMiuiQuickRow.setOnClickListener { openMiuiNotificationSmsSettings() }
+            openMiuiQuickRow.setOnClickListener { Haptics.tick(this); openMiuiNotificationSmsSettings() }
             // 整行都能点：只绑内层行时，点分隔线附近那块区域没反应。
-            miuiQuickRow.setOnClickListener { openMiuiNotificationSmsSettings() }
+            miuiQuickRow.setOnClickListener { Haptics.tick(this); openMiuiNotificationSmsSettings() }
             MotionUtils.attachPressSpring(openMiuiQuickRow)
         }
 
         configAlertBanner.setOnClickListener {
+            Haptics.tick(this)
             if (!hasReceiveSmsPermission() || !hasReadSmsPermission() || !hasPostNotificationsPermission()) {
                 requestRequiredPermissionsIfNeeded()
             } else {
@@ -463,6 +469,7 @@ class MainActivity : AppCompatActivity() {
 
         // 最近状态：默认只显示成功 / 失败，再点一次展开看具体原因。
         lastForwardCard.setOnClickListener {
+            Haptics.tick(this)
             if (lastForwardRendered.isBlank()) return@setOnClickListener
             lastForwardDetailExpanded = !lastForwardDetailExpanded
             renderLastForwardResult()
@@ -472,6 +479,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyThemeMode(mode: Int) {
         if (ThemePreferences.getThemeMode(this) == mode) return
+        Haptics.tick(this)
         ThemePreferences.setThemeMode(this, mode)
         ThemePreferences.applySavedMode(this)
         recreate()
@@ -513,6 +521,12 @@ class MainActivity : AppCompatActivity() {
             return
         }
         if (stored != lastForwardRendered) {
+            if (forwardHapticsArmed) {
+                when {
+                    stored.startsWith("成功") -> Haptics.success(this)
+                    stored.startsWith("失败") -> Haptics.error(this)
+                }
+            }
             lastForwardDetailExpanded = false
             lastForwardRendered = stored
         }
@@ -545,9 +559,9 @@ class MainActivity : AppCompatActivity() {
         }
         smsRecyclerView.adapter = historyAdapter
 
-        filterAllBtn.setOnClickListener { setHistoryFilter(FILTER_ALL) }
-        filterUnforwardedBtn.setOnClickListener { setHistoryFilter(FILTER_UNFORWARDED) }
-        filterForwardedBtn.setOnClickListener { setHistoryFilter(FILTER_FORWARDED) }
+        filterAllBtn.setOnClickListener { Haptics.tick(this); setHistoryFilter(FILTER_ALL) }
+        filterUnforwardedBtn.setOnClickListener { Haptics.tick(this); setHistoryFilter(FILTER_UNFORWARDED) }
+        filterForwardedBtn.setOnClickListener { Haptics.tick(this); setHistoryFilter(FILTER_FORWARDED) }
         MotionUtils.attachPressSpring(filterAllBtn)
         MotionUtils.attachPressSpring(filterUnforwardedBtn)
         MotionUtils.attachPressSpring(filterForwardedBtn)
@@ -562,18 +576,21 @@ class MainActivity : AppCompatActivity() {
             override fun afterTextChanged(s: Editable?) = Unit
         })
         smsSearchClearBtn.setOnClickListener {
+            Haptics.tick(this)
             smsSearchInput.text?.clear()
         }
 
         selectAllTextButton.setOnClickListener {
+            Haptics.tick(this)
             if (visibleSmsItems.isEmpty()) return@setOnClickListener
             historyAdapter.selectAll(!isAllSelected)
         }
-        refreshHistoryButton.setOnClickListener { checkPermissionAndLoadSms() }
+        refreshHistoryButton.setOnClickListener { Haptics.tick(this); checkPermissionAndLoadSms() }
         requestSmsPermissionButton.setOnClickListener {
+            Haptics.tick(this)
             requestPermissions(arrayOf(Manifest.permission.READ_SMS), REQUEST_READ_SMS_PERMISSION_TAB)
         }
-        forwardSelectedButton.setOnClickListener { forwardSelectedSms() }
+        forwardSelectedButton.setOnClickListener { Haptics.tick(this); forwardSelectedSms() }
         MotionUtils.attachPressSpring(forwardSelectedButton)
 
         // 键盘弹起时转发悬浮按钮贴着键盘：平时底部留 92dp 给液态玻璃底栏，
@@ -588,14 +605,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupConsoleTab() {
-        appendInputButton.setOnClickListener { appendManualInput() }
+        appendInputButton.setOnClickListener { Haptics.tick(this); appendManualInput() }
         refreshButton.setOnClickListener {
+            Haptics.tick(this)
             renderConsole()
             loadForwardAnalytics(animateCharts = true)
         }
-        copyButton.setOnClickListener { copyConsole() }
-        exportButton.setOnClickListener { exportConsole() }
-        clearLogButtonConsole.setOnClickListener { clearConsole() }
+        copyButton.setOnClickListener { Haptics.tick(this); copyConsole() }
+        exportButton.setOnClickListener { Haptics.tick(this); exportConsole() }
+        clearLogButtonConsole.setOnClickListener { Haptics.tick(this); clearConsole() }
         MotionUtils.attachPressSpring(appendInputButton)
     }
 
@@ -604,6 +622,7 @@ class MainActivity : AppCompatActivity() {
         appVersionText.text = "v$currentVersion"
 
         permReceiveSmsRow.setOnClickListener {
+            Haptics.tick(this)
             if (!hasReceiveSmsPermission()) {
                 requestPermissions(arrayOf(Manifest.permission.RECEIVE_SMS), RUNTIME_PERMISSIONS_REQUEST_CODE)
             } else {
@@ -611,6 +630,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         permReadSmsRow.setOnClickListener {
+            Haptics.tick(this)
             if (!hasReadSmsPermission()) {
                 requestPermissions(arrayOf(Manifest.permission.READ_SMS), RUNTIME_PERMISSIONS_REQUEST_CODE)
             } else {
@@ -620,6 +640,7 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             permNotificationsRow.visibility = View.VISIBLE
             permNotificationsClickRow.setOnClickListener {
+                Haptics.tick(this)
                 if (!hasPostNotificationsPermission()) {
                     requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), RUNTIME_PERMISSIONS_REQUEST_CODE)
                 } else {
@@ -629,18 +650,26 @@ class MainActivity : AppCompatActivity() {
         }
         if (MiuiPermissionHelper.isMiuiDevice()) {
             miuiSmsPermissionCard.visibility = View.VISIBLE
-            openMiuiRow.setOnClickListener { openMiuiNotificationSmsSettings() }
+            openMiuiRow.setOnClickListener { Haptics.tick(this); openMiuiNotificationSmsSettings() }
             // 整张卡都能点：只绑内层行时，点卡片上半部分（标题区）没反应。
-            miuiSmsPermissionCard.setOnClickListener { openMiuiNotificationSmsSettings() }
+            miuiSmsPermissionCard.setOnClickListener { Haptics.tick(this); openMiuiNotificationSmsSettings() }
             MotionUtils.attachPressSpring(openMiuiRow)
         }
 
         autoCheckUpdateSwitch.isChecked = UpdatePreferences.isAutoCheckEnabled(this)
         autoCheckUpdateSwitch.setOnCheckedChangeListener { _, isChecked ->
+            Haptics.tick(this)
             UpdatePreferences.setAutoCheckEnabled(this, isChecked)
         }
 
+        hapticsSwitch.isChecked = Haptics.isEnabled(this)
+        hapticsSwitch.setOnCheckedChangeListener { _, isChecked ->
+            Haptics.setEnabled(this, isChecked)
+            if (isChecked) Haptics.tick(this)
+        }
+
         checkUpdateRow.setOnClickListener {
+            Haptics.tick(this)
             val cached = latestAvailableUpdate
             if (cached != null && !isCheckingUpdate) {
                 showUpdateDialog(cached, isManual = true)
@@ -651,15 +680,17 @@ class MainActivity : AppCompatActivity() {
         MotionUtils.attachPressSpring(checkUpdateRow)
 
         batteryOptRow.setOnClickListener {
+            Haptics.tick(this)
             BatteryOptimizationHelper.requestIgnoreBatteryOptimizations(this)
         }
         autoStartRow.setOnClickListener {
+            Haptics.tick(this)
             BatteryOptimizationHelper.openRomAutoStartSettings(this)
         }
         MotionUtils.attachPressSpring(batteryOptRow)
         MotionUtils.attachPressSpring(autoStartRow)
 
-        githubRow.setOnClickListener { openUrl(UpdateChecker.REPO_URL) }
+        githubRow.setOnClickListener { Haptics.tick(this); openUrl(UpdateChecker.REPO_URL) }
         MotionUtils.attachPressSpring(githubRow)
     }
 
@@ -700,6 +731,7 @@ class MainActivity : AppCompatActivity() {
             ),
         )
         liquidGlassNavBar.onTabSelected = { index ->
+            Haptics.tick(this)
             switchTab(index, animate = true)
         }
     }

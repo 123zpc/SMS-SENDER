@@ -1229,6 +1229,35 @@
                                 android:thumb="@drawable/ios_switch_thumb"
                                 android:track="@drawable/ios_switch_track" />
                         </LinearLayout>
+
+                        <View
+                            style="@style/AuroraDivider"
+                            android:layout_marginHorizontal="16dp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:minHeight="50dp"
+                            android:orientation="horizontal"
+                            android:paddingHorizontal="16dp"
+                            android:paddingVertical="8dp">
+
+                            <TextView
+                                style="@style/AuroraRowTitle"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="@string/label_haptics" />
+
+                            <Switch
+                                android:id="@+id/hapticsSwitch"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:showText="false"
+                                android:thumb="@drawable/ios_switch_thumb"
+                                android:track="@drawable/ios_switch_track" />
+                        </LinearLayout>
                     </LinearLayout>
 
                     <!-- 系统权限 -->
