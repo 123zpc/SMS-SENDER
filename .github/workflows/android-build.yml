@@ -30,23 +30,48 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
 
-      - name: Assemble debug APK
+      - name: Decode release keystore
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          printf '%s' "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > release.keystore
+
+      - name: Assemble APK
+        env:
+          KEYSTORE_FILE: ${{ github.workspace }}/release.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           chmod +x ./gradlew
-          ./gradlew assembleDebug
-          mv app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/SMS-SENDER.apk
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            ./gradlew assembleRelease
+            mv app/build/outputs/apk/release/app-release.apk "app/build/outputs/apk/release/SMS-SENDER-${GITHUB_REF_NAME}.apk"
+          else
+            ./gradlew assembleDebug
+            mv app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/SMS-SENDER.apk
+          fi
 
-      - name: Upload debug APK Artifact
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: SMS-SENDER.apk
-          path: app/build/outputs/apk/debug/SMS-SENDER.apk
+          path: |
+            app/build/outputs/apk/debug/SMS-SENDER*.apk
+            app/build/outputs/apk/release/SMS-SENDER*.apk
+
+      - name: Generate SHA-256 checksum
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          cd app/build/outputs/apk/release
+          sha256sum SMS-SENDER-*.apk > "SMS-SENDER-${GITHUB_REF_NAME}.apk.sha256"
 
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
-          files: app/build/outputs/apk/debug/SMS-SENDER.apk
+          files: |
+            app/build/outputs/apk/release/SMS-SENDER-*.apk
+            app/build/outputs/apk/release/SMS-SENDER-*.apk.sha256
           name: Release ${{ github.ref_name }}
           generate_release_notes: true
           draft: false
