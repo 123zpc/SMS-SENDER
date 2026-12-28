@@ -972,7 +972,7 @@
                     <com.smsagent.ui.HourlyBarChartView
                         android:id="@+id/hourlyBarChartView"
                         android:layout_width="match_parent"
-                        android:layout_height="86dp"
+                        android:layout_height="70dp"
                         android:layout_marginTop="8dp" />
                 </LinearLayout>
 
