@@ -43,7 +43,7 @@
             android:orientation="horizontal"
             android:clickable="true"
             android:focusable="true"
-            android:background="?attr/selectableItemBackground"
+            android:background="@drawable/rounded_ripple"
             android:paddingHorizontal="10dp">
 
             <com.google.android.material.checkbox.MaterialCheckBox

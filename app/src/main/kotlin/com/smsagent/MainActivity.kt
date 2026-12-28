@@ -631,7 +631,7 @@ class MainActivity : AppCompatActivity() {
             miuiSmsPermissionCard.visibility = View.VISIBLE
             openMiuiRow.setOnClickListener { openMiuiNotificationSmsSettings() }
             // 整张卡都能点：只绑内层行时，点卡片上半部分（标题区）没反应。
-            miuiSmsPermissionCard.setOnClickListener  { openMiuiNotificationSmsSettings() }
+            miuiSmsPermissionCard.setOnClickListener { openMiuiNotificationSmsSettings() }
             MotionUtils.attachPressSpring(openMiuiRow)
         }
 

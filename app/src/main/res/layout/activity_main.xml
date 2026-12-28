@@ -208,6 +208,7 @@
                     <!-- Contextual alert banner -->
                     <LinearLayout
                         android:id="@+id/configAlertBanner"
+                        android:foreground="@drawable/rounded_ripple"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="12dp"
@@ -465,6 +466,7 @@
 
                         <TextView
                             android:id="@+id/themeSegmentSystem"
+                            android:foreground="@drawable/rounded_ripple_small"
                             android:layout_width="0dp"
                             android:layout_height="match_parent"
                             android:layout_weight="1"
@@ -475,6 +477,7 @@
 
                         <TextView
                             android:id="@+id/themeSegmentLight"
+                            android:foreground="@drawable/rounded_ripple_small"
                             android:layout_width="0dp"
                             android:layout_height="match_parent"
                             android:layout_weight="1"
@@ -485,6 +488,7 @@
 
                         <TextView
                             android:id="@+id/themeSegmentDark"
+                            android:foreground="@drawable/rounded_ripple_small"
                             android:layout_width="0dp"
                             android:layout_height="match_parent"
                             android:layout_weight="1"
@@ -547,6 +551,7 @@
 
                                 <TextView
                                     android:id="@+id/chipTitle"
+                                    android:foreground="@drawable/rounded_ripple"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_marginEnd="6dp"
@@ -561,6 +566,7 @@
 
                                 <TextView
                                     android:id="@+id/chipCode"
+                                    android:foreground="@drawable/rounded_ripple"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_marginEnd="6dp"
@@ -575,6 +581,7 @@
 
                                 <TextView
                                     android:id="@+id/chipSender"
+                                    android:foreground="@drawable/rounded_ripple"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_marginEnd="6dp"
@@ -589,6 +596,7 @@
 
                                 <TextView
                                     android:id="@+id/chipBody"
+                                    android:foreground="@drawable/rounded_ripple"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_marginEnd="6dp"
@@ -603,6 +611,7 @@
 
                                 <TextView
                                     android:id="@+id/chipTime"
+                                    android:foreground="@drawable/rounded_ripple"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:background="@drawable/pill_glacier"
@@ -790,6 +799,7 @@
 
                         <TextView
                             android:id="@+id/filterAllBtn"
+                            android:foreground="@drawable/rounded_ripple_small"
                             android:layout_width="0dp"
                             android:layout_height="match_parent"
                             android:layout_weight="1"
@@ -802,6 +812,7 @@
 
                         <TextView
                             android:id="@+id/filterUnforwardedBtn"
+                            android:foreground="@drawable/rounded_ripple_small"
                             android:layout_width="0dp"
                             android:layout_height="match_parent"
                             android:layout_weight="1"
@@ -812,6 +823,7 @@
 
                         <TextView
                             android:id="@+id/filterForwardedBtn"
+                            android:foreground="@drawable/rounded_ripple_small"
                             android:layout_width="0dp"
                             android:layout_height="match_parent"
                             android:layout_weight="1"
