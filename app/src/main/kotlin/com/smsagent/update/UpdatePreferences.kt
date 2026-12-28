@@ -8,7 +8,11 @@ object UpdatePreferences {
     private const val KEY_AUTO_CHECK_ENABLED = "auto_check_enabled"
     private const val KEY_LAST_CHECK_AT = "last_check_at"
     private const val KEY_SKIPPED_TAG = "skipped_tag"
+    private const val KEY_CACHED_ETAG = "cached_etag"
+    private const val KEY_CACHED_BODY = "cached_body"
+    private const val KEY_RATE_LIMIT_RESET_AT = "rate_limit_reset_at"
     private const val AUTO_CHECK_INTERVAL_MILLIS = 12 * 60 * 60 * 1000L
+    const val MANUAL_MIN_INTERVAL_MILLIS = 30 * 60 * 60 * 1000L
 
     fun isAutoCheckEnabled(context: Context): Boolean {
         return prefs(context).getBoolean(KEY_AUTO_CHECK_ENABLED, true)
@@ -42,6 +46,37 @@ object UpdatePreferences {
 
     fun clearSkippedTag(context: Context) {
         prefs(context).edit().remove(KEY_SKIPPED_TAG).apply()
+    }
+
+    fun getCachedEtag(context: Context): String? {
+        return prefs(context).getString(KEY_CACHED_ETAG, null)
+    }
+
+    fun getCachedBody(context: Context): String? {
+        return prefs(context).getString(KEY_CACHED_BODY, null)
+    }
+
+    fun saveCachedRelease(context: Context, etag: String?, body: String) {
+        prefs(context).edit()
+            .putString(KEY_CACHED_ETAG, etag)
+            .putString(KEY_CACHED_BODY, body)
+            .apply()
+    }
+
+    fun getRateLimitResetAt(context: Context): Long {
+        return prefs(context).getLong(KEY_RATE_LIMIT_RESET_AT, 0L)
+    }
+
+    fun saveRateLimitResetAt(context: Context, resetAtMillis: Long) {
+        prefs(context).edit().putLong(KEY_RATE_LIMIT_RESET_AT, resetAtMillis).apply()
+    }
+
+    /** 上次成功检查在 30 分钟以内：手动点检查时直接用缓存，不再发请求。 */
+    fun isManualCheckTooSoon(context: Context): Boolean {
+        val last = getLastCheckAt(context)
+        if (last <= 0L) return false
+        val elapsed = System.currentTimeMillis() - last
+        return elapsed in 0 until MANUAL_MIN_INTERVAL_MILLIS
     }
 
     private fun prefs(context: Context) =
