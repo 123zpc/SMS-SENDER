@@ -439,6 +439,8 @@ class MainActivity : AppCompatActivity() {
         if (MiuiPermissionHelper.isMiuiDevice()) {
             miuiQuickRow.visibility = View.VISIBLE
             openMiuiQuickRow.setOnClickListener { openMiuiNotificationSmsSettings() }
+            // 整行都能点：只绑内层行时，点分隔线附近那块区域没反应。
+            miuiQuickRow.setOnClickListener { openMiuiNotificationSmsSettings() }
             MotionUtils.attachPressSpring(openMiuiQuickRow)
         }
 
@@ -628,6 +630,8 @@ class MainActivity : AppCompatActivity() {
         if (MiuiPermissionHelper.isMiuiDevice()) {
             miuiSmsPermissionCard.visibility = View.VISIBLE
             openMiuiRow.setOnClickListener { openMiuiNotificationSmsSettings() }
+            // 整张卡都能点：只绑内层行时，点卡片上半部分（标题区）没反应。
+            miuiSmsPermissionCard.setOnClickListener  { openMiuiNotificationSmsSettings() }
             MotionUtils.attachPressSpring(openMiuiRow)
         }
 
@@ -1251,6 +1255,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openMiuiNotificationSmsSettings() {
+        // 权限已经开着时，旧逻辑会在引导检查里直接返回、没有任何反馈，
+        // 看起来就是“点了没反应”。先给一句明确提示。
+        if (MiuiPermissionHelper.hasNotificationSmsPermission(this) == true) {
+            Toast.makeText(this, R.string.miui_notification_sms_granted, Toast.LENGTH_SHORT).show()
+            return
+        }
         MiuiPermissionHelper.resetGuided(this)
         MiuiPermissionHelper.showNotificationSmsGuideIfNeeded(this)
     }
