@@ -28,6 +28,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import android.graphics.Rect
+import androidx.appcompat.app.AlertDialog
 import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -102,8 +103,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var successRateValue: TextView
     private lateinit var lastForwardCard: View
     private lateinit var lastForwardResultValue: TextView
-    private lateinit var lastForwardResultDetail: TextView
-    private var lastForwardDetailExpanded: Boolean = false
     private var lastForwardRendered: String = ""
     private var forwardHapticsArmed: Boolean = false
     private lateinit var themeSegmentSystem: TextView
@@ -323,7 +322,6 @@ class MainActivity : AppCompatActivity() {
         successRateValue = findViewById(R.id.successRateValue)
         lastForwardCard = findViewById(R.id.lastForwardCard)
         lastForwardResultValue = findViewById(R.id.lastForwardResultValue)
-        lastForwardResultDetail = findViewById(R.id.lastForwardResultDetail)
         themeSegmentSystem = findViewById(R.id.themeSegmentSystem)
         themeSegmentLight = findViewById(R.id.themeSegmentLight)
         themeSegmentDark = findViewById(R.id.themeSegmentDark)
@@ -460,12 +458,16 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // 最近状态：默认只显示成功 / 失败，再点一次展开看具体原因。
+        // 最近状态：默认只显示成功 / 失败；点一下或长按都弹出具体原因，
+        // 卡片本身不再展开变高。
         lastForwardCard.setOnClickListener {
             Haptics.tick(this)
-            if (lastForwardRendered.isBlank()) return@setOnClickListener
-            lastForwardDetailExpanded = !lastForwardDetailExpanded
-            renderLastForwardResult()
+            showLastForwardDetailDialog()
+        }
+        lastForwardCard.setOnLongClickListener {
+            Haptics.confirm(this)
+            showLastForwardDetailDialog()
+            true
         }
         MotionUtils.attachPressSpring(lastForwardCard)
     }
@@ -499,17 +501,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * 最近转发结果两段式：默认只显示成功 / 失败；点卡片展开后显示具体原因
-     * （存储的 "成功：原因，耗时 Xms" / "失败：原因，耗时 Xms" 去掉前缀即原因）。
-     * 新结果进来时自动收起。
+     * 最近转发结果：卡片上只显示成功 / 失败；具体原因（存储的
+     * "成功：原因，耗时 Xms" / "失败：原因，耗时 Xms" 去掉前缀即原因）
+     * 在弹框里看，卡片本身不展开、不变高。
      */
     private fun renderLastForwardResult() {
         val stored = AgentStateStore.getLastForwardResult(this)
         if (stored.isBlank()) {
             lastForwardResultValue.text = getString(R.string.last_forward_empty)
             lastForwardResultValue.setTextColor(getColor(R.color.aurora_text_secondary))
-            lastForwardResultDetail.visibility = View.GONE
-            lastForwardDetailExpanded = false
             lastForwardRendered = ""
             return
         }
@@ -520,7 +520,6 @@ class MainActivity : AppCompatActivity() {
                     stored.startsWith("失败") -> Haptics.error(this)
                 }
             }
-            lastForwardDetailExpanded = false
             lastForwardRendered = stored
         }
         val successful = stored.startsWith("成功")
@@ -539,10 +538,28 @@ class MainActivity : AppCompatActivity() {
                 },
             ),
         )
+    }
+
+    /** 最近状态详情弹框：标题是成功 / 失败，正文是具体原因 + 耗时，可复制。 */
+    private fun showLastForwardDetailDialog() {
+        val stored = lastForwardRendered
+        if (stored.isBlank()) return
+        val successful = stored.startsWith("成功")
         val detail = stored.removePrefix("成功：").removePrefix("失败：").trim()
-        lastForwardResultDetail.text = detail
-        lastForwardResultDetail.visibility =
-            if (lastForwardDetailExpanded && detail.isNotBlank()) View.VISIBLE else View.GONE
+        AlertDialog.Builder(this)
+            .setTitle(
+                if (successful) R.string.last_forward_success else R.string.last_forward_failed,
+            )
+            .setMessage(detail.ifBlank { stored })
+            .setPositiveButton(R.string.sms_dialog_close) { dialog, _ -> dialog.dismiss() }
+            .setNeutralButton(R.string.console_copy) { _, _ ->
+                Haptics.tick(this)
+                val clipboard =
+                    getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                clipboard?.setPrimaryClip(ClipData.newPlainText("forward", detail))
+                Toast.makeText(this, R.string.sms_copied, Toast.LENGTH_SHORT).show()
+            }
+            .show()
     }
 
     private fun setupHistoryTab() {
@@ -591,11 +608,11 @@ class MainActivity : AppCompatActivity() {
     private var lastKeyboardVisible = false
 
     /**
-     * 键盘弹起时转发悬浮按钮贴着键盘、底栏暂时收起来；键盘收起后都恢复。
-     * 之前靠 WindowInsets 监听，insets 在中途被消费就不触发，按钮和键盘之间
-     * 还是空一大块。改成量根布局的可见高度：键盘顶起窗口时可见高度会缩掉
-     * 一大截（>15% 屏幕高），这个在所有机型上都可靠。只在键盘开/合变化时
-     * 动一次，不会每帧都改。
+     * 键盘弹起时转发悬浮按钮和日志页输入框都贴着键盘、底栏暂时收起来；
+     * 键盘收起后都恢复。之前靠 WindowInsets 监听，insets 在中途被消费就
+     * 不触发，按钮和键盘之间还是空一大块。改成量根布局的可见高度：键盘顶起
+     * 窗口时可见高度会缩掉一大截（>15% 屏幕高），这个在所有机型上都可靠。
+     * 只在键盘开/合变化时动一次，不会每帧都改。
      */
     private fun setupKeyboardHandling() {
         val root = findViewById<View>(android.R.id.content)
@@ -614,6 +631,16 @@ class MainActivity : AppCompatActivity() {
                 forwardPillContainer.paddingTop,
                 forwardPillContainer.paddingRight,
                 paddingBottom,
+            )
+            // 日志页的输入框平时底部留 96dp 给底栏；键盘出来后只留 12dp，
+            // 否则输入框和键盘之间也会空出一大块（和短信页按钮一个毛病）。
+            val consolePaddingBottom =
+                ((if (keyboardVisible) 12 else 96) * density).toInt()
+            tabConsoleContainer.setPadding(
+                tabConsoleContainer.paddingLeft,
+                tabConsoleContainer.paddingTop,
+                tabConsoleContainer.paddingRight,
+                consolePaddingBottom,
             )
             // 键盘出来时底栏会挡在按钮和键盘中间，暂时收起来；收起键盘就回来。
             liquidGlassNavBar.visibility = if (keyboardVisible) View.GONE else View.VISIBLE
