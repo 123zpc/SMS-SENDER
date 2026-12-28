@@ -77,6 +77,12 @@ class AntigravityParticleView @JvmOverloads constructor(
         Color.parseColor("#60A5FA"), // soft blue
     )
 
+    // 少量暖色点缀，和原版 antigravity.google 主视觉的三色（蓝/红/黄）呼应。
+    private val accentPalette = intArrayOf(
+        Color.parseColor("#EF4444"), // red
+        Color.parseColor("#F59E0B"), // amber
+    )
+
     private val particles: Array<Particle> = Array(PARTICLE_COUNT) { idx ->
         val rng = Random(202612 + idx * 37)
         val depth = 0.35f + rng.nextFloat() * 0.65f
@@ -89,7 +95,7 @@ class AntigravityParticleView @JvmOverloads constructor(
             yBucket < 0.72f -> 0.34f + rng.nextFloat() * 0.40f
             else -> 0.74f + rng.nextFloat() * 0.24f
         }
-        val radiusDp = (1.3f + rng.nextFloat() * 1.9f) * (0.6f + 0.55f * depth)
+        val radiusDp = (1.8f + rng.nextFloat() * 2.4f) * (0.6f + 0.55f * depth)
         val capsuleLenDp = radiusDp * (3.2f + rng.nextFloat() * 2.2f)
 
         Particle(
@@ -104,8 +110,12 @@ class AntigravityParticleView @JvmOverloads constructor(
             swayAmpPx = (5f + rng.nextFloat() * 12f) * density * depth,
             swayFreq = 0.42f + rng.nextFloat() * 0.65f,
             phase = rng.nextFloat() * (2.0 * PI).toFloat(),
-            baseAlpha = 0.25f + (0.50f * depth * (0.7f + 0.3f * rng.nextFloat())), // 0.25 – 0.75
-            color = palette[idx % palette.size],
+            baseAlpha = 0.45f + (0.45f * depth * (0.7f + 0.3f * rng.nextFloat())), // 0.45 – 0.9
+            color = if (rng.nextFloat() < 0.15f) {
+                accentPalette[rng.nextInt(accentPalette.size)]
+            } else {
+                palette[idx % palette.size]
+            },
         )
     }
 
@@ -113,6 +123,8 @@ class AntigravityParticleView @JvmOverloads constructor(
     private var rippleCursor = 0
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    // 柔光晕：每个粒子先画一圈低透明度的大光晕，白底上也能看出来，接近原版的发光感。
+    private val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val ripplePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 1.6f * density
@@ -361,14 +373,36 @@ class AntigravityParticleView @JvmOverloads constructor(
                 else -> 1f
             }
 
-            // Slightly attenuate behind dense mid-screen input/form cards to preserve crisp readability
+            // 中间卡片带里的粒子只轻微压暗，不再压到一半，否则白底上直接看不见。
             val centerDistX = kotlin.math.abs(p.xNorm - 0.5f) // 0 center .. 0.5 edge
             val inDenseBand = p.yNorm in 0.36f..0.78f && centerDistX < 0.38f
-            val readabilityFactor = if (inDenseBand) 0.58f else 1f
+            val readabilityFactor = if (inDenseBand) 0.8f else 1f
 
             val shimmer = 0.86f + 0.14f * sin((elapsedSec * 1.35f + p.phase * 1.6f).toDouble()).toFloat()
             val alphaInt = (255f * p.baseAlpha * edgeFade * readabilityFactor * shimmer).toInt().coerceIn(0, 255)
             if (alphaInt <= 3) continue
+
+            // 先画光晕，再画实心，粒子在白底和深色底上都有体积感。
+            haloPaint.color = p.color
+            haloPaint.alpha = (alphaInt * 0.28f).toInt().coerceIn(0, 255)
+            if (p.isCapsule) {
+                val speedMag = hypot(p.velX.toDouble(), p.velY.toDouble()).toFloat()
+                val angleDeg = if (speedMag > 18f) {
+                    Math.toDegrees(atan2(p.velY.toDouble(), p.velX.toDouble())).toFloat()
+                } else {
+                    p.baseAngleDeg + sin((elapsedSec * 0.6f + p.phase).toDouble()).toFloat() * 14f
+                }
+                val halfLen = p.capsuleLenPx * 0.5f
+                val halfThick = p.radiusPx * 0.62f
+                val save = canvas.save()
+                canvas.translate(drawX, drawY)
+                canvas.rotate(angleDeg)
+                capsuleRect.set(-halfLen * 1.6f, -halfThick * 2.6f, halfLen * 1.6f, halfThick * 2.6f)
+                canvas.drawRoundRect(capsuleRect, halfThick * 2.6f, halfThick * 2.6f, haloPaint)
+                canvas.restoreToCount(save)
+            } else {
+                canvas.drawCircle(drawX, drawY, p.radiusPx * 2.6f, haloPaint)
+            }
 
             fillPaint.color = p.color
             fillPaint.alpha = alphaInt
