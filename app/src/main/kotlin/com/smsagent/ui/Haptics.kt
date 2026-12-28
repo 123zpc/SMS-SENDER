@@ -7,8 +7,14 @@ import android.os.Vibrator
 import android.os.VibratorManager
 
 /**
- * 触感反馈：点按轻震、长按确认、转发成功 / 失败各有不同的震动。
- * 像多邻国那样，震动只做"确认感"，不抢戏：轻点一下、成功两下渐强、失败一下重震。
+ * 触感反馈：线性马达优先。
+ *
+ * 之前的问题：createOneShot 是固定振幅的平顶方波，马达一开一关硬生生地
+ * 嗡一段——再好的线性马达也被调成十年前的诺基亚转子味。
+ * 改法：Android 10+ 直接用系统预置效果（EFFECT_TICK / CLICK /
+ * DOUBLE_CLICK / HEAVY_CLICK），这些是厂商按这台手机的线性马达标定过的，
+ * 短促、有起落，像“哒”不像“嗡”。低版本用等价的短脉冲波形兜底，单个脉冲
+ * 不超过 30ms，绝不用 100ms 以上的长震。
  * 可在关于页的开关里关掉，默认开启；手机没有马达时静默跳过。
  */
 object Haptics {
@@ -24,46 +30,65 @@ object Haptics {
             .edit().putBoolean(KEY_ENABLED, enabled).apply()
     }
 
-    /** 轻点：切 tab、选筛选、点芯片、勾选短信、按开关。 */
+    /** 轻点：切 tab、选筛选、点芯片、勾选短信、按开关。一下微震。 */
     fun tick(context: Context) {
-        vibrateOnce(context, 12L, 90)
+        play(context, ::tickEffect)
     }
 
-    /** 长按确认：长按短信弹出全文。 */
+    /** 长按确认：长按短信弹出全文。一下稍重的点按。 */
     fun confirm(context: Context) {
-        vibrateOnce(context, 25L, 140)
+        play(context, ::clickEffect)
     }
 
-    /** 转发成功：轻一下、再重一下，两下渐强。 */
+    /** 转发成功：两下紧凑的轻点，第二下稍重。 */
     fun success(context: Context) {
-        vibrateWaveform(
-            context,
-            longArrayOf(0L, 15L, 60L, 35L),
-            intArrayOf(0, 120, 0, 180),
-        )
+        play(context, ::doubleClickEffect)
     }
 
-    /** 转发失败：一下重震。 */
+    /** 转发失败：一下短促的重顿，不是长嗡。 */
     fun error(context: Context) {
-        vibrateWaveform(
-            context,
-            longArrayOf(0L, 70L, 50L, 110L),
-            intArrayOf(0, 200, 0, 220),
-        )
+        play(context, ::heavyClickEffect)
     }
 
-    private fun vibrateOnce(context: Context, millis: Long, amplitude: Int) {
+    private fun tickEffect(): VibrationEffect =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)
+        } else {
+            // 8ms 单脉冲：马达刚起振就停，读作“哒”。
+            VibrationEffect.createWaveform(longArrayOf(0, 8), intArrayOf(0, 160), -1)
+        }
+
+    private fun clickEffect(): VibrationEffect =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK)
+        } else {
+            VibrationEffect.createWaveform(longArrayOf(0, 12), intArrayOf(0, 200), -1)
+        }
+
+    private fun doubleClickEffect(): VibrationEffect =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK)
+        } else {
+            // 两下 10ms/16ms 的轻点，间隔 18ms，第二下稍重。
+            VibrationEffect.createWaveform(
+                longArrayOf(0, 10, 18, 16),
+                intArrayOf(0, 160, 0, 200),
+                -1,
+            )
+        }
+
+    private fun heavyClickEffect(): VibrationEffect =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK)
+        } else {
+            VibrationEffect.createWaveform(longArrayOf(0, 30), intArrayOf(0, 220), -1)
+        }
+
+    private fun play(context: Context, effect: () -> VibrationEffect) {
         if (!isEnabled(context)) return
         val vibrator = getVibrator(context) ?: return
         if (!vibrator.hasVibrator()) return
-        vibrator.vibrate(VibrationEffect.createOneShot(millis, amplitude))
-    }
-
-    private fun vibrateWaveform(context: Context, timings: LongArray, amplitudes: IntArray) {
-        if (!isEnabled(context)) return
-        val vibrator = getVibrator(context) ?: return
-        if (!vibrator.hasVibrator()) return
-        vibrator.vibrate(VibrationEffect.createWaveform(timings, amplitudes, -1))
+        vibrator.vibrate(effect())
     }
 
     private fun getVibrator(context: Context): Vibrator? {

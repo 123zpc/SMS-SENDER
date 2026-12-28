@@ -27,6 +27,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import android.graphics.Rect
 import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -206,6 +207,7 @@ class MainActivity : AppCompatActivity() {
         setupConsoleTab()
         setupAboutTab()
         setupNavigation()
+        setupKeyboardHandling()
         setupPulseAnimators()
 
         requestRequiredPermissionsIfNeeded()
@@ -458,15 +460,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // 外观：主题切换（跟随系统 / 浅色 / 深色），切完重建页面生效。
-        themeSegmentSystem.setOnClickListener { applyThemeMode(ThemePreferences.MODE_SYSTEM) }
-        themeSegmentLight.setOnClickListener { applyThemeMode(ThemePreferences.MODE_LIGHT) }
-        themeSegmentDark.setOnClickListener { applyThemeMode(ThemePreferences.MODE_DARK) }
-        refreshThemeSegments()
-        MotionUtils.attachPressSpring(themeSegmentSystem)
-        MotionUtils.attachPressSpring(themeSegmentLight)
-        MotionUtils.attachPressSpring(themeSegmentDark)
-
         // 最近状态：默认只显示成功 / 失败，再点一次展开看具体原因。
         lastForwardCard.setOnClickListener {
             Haptics.tick(this)
@@ -593,14 +586,37 @@ class MainActivity : AppCompatActivity() {
         forwardSelectedButton.setOnClickListener { Haptics.tick(this); forwardSelectedSms() }
         MotionUtils.attachPressSpring(forwardSelectedButton)
 
-        // 键盘弹起时转发悬浮按钮贴着键盘：平时底部留 92dp 给液态玻璃底栏，
-        // 键盘出来后只留 12dp，否则按钮和键盘之间会空出一大块。
-        ViewCompat.setOnApplyWindowInsetsListener(forwardPillContainer) { view, insets ->
-            val imeVisible = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom > 0
+    }
+
+    private var lastKeyboardVisible = false
+
+    /**
+     * 键盘弹起时转发悬浮按钮贴着键盘、底栏暂时收起来；键盘收起后都恢复。
+     * 之前靠 WindowInsets 监听，insets 在中途被消费就不触发，按钮和键盘之间
+     * 还是空一大块。改成量根布局的可见高度：键盘顶起窗口时可见高度会缩掉
+     * 一大截（>15% 屏幕高），这个在所有机型上都可靠。只在键盘开/合变化时
+     * 动一次，不会每帧都改。
+     */
+    private fun setupKeyboardHandling() {
+        val root = findViewById<View>(android.R.id.content)
+        root.viewTreeObserver.addOnGlobalLayoutListener {
+            val rect = Rect()
+            root.getWindowVisibleDisplayFrame(rect)
+            val screenHeight = root.rootView.height
+            val keypadHeight = screenHeight - rect.bottom
+            val keyboardVisible = keypadHeight > screenHeight * 0.15
+            if (keyboardVisible == lastKeyboardVisible) return@addOnGlobalLayoutListener
+            lastKeyboardVisible = keyboardVisible
             val density = resources.displayMetrics.density
-            val paddingBottom = ((if (imeVisible) 12 else 92) * density).toInt()
-            view.setPadding(view.paddingLeft, view.paddingTop, view.paddingRight, paddingBottom)
-            insets
+            val paddingBottom = ((if (keyboardVisible) 12 else 92) * density).toInt()
+            forwardPillContainer.setPadding(
+                forwardPillContainer.paddingLeft,
+                forwardPillContainer.paddingTop,
+                forwardPillContainer.paddingRight,
+                paddingBottom,
+            )
+            // 键盘出来时底栏会挡在按钮和键盘中间，暂时收起来；收起键盘就回来。
+            liquidGlassNavBar.visibility = if (keyboardVisible) View.GONE else View.VISIBLE
         }
     }
 
@@ -667,6 +683,15 @@ class MainActivity : AppCompatActivity() {
             Haptics.setEnabled(this, isChecked)
             if (isChecked) Haptics.tick(this)
         }
+
+        // 外观：主题切换（跟随系统 / 浅色 / 深色），切完重建页面生效。
+        themeSegmentSystem.setOnClickListener { applyThemeMode(ThemePreferences.MODE_SYSTEM) }
+        themeSegmentLight.setOnClickListener { applyThemeMode(ThemePreferences.MODE_LIGHT) }
+        themeSegmentDark.setOnClickListener { applyThemeMode(ThemePreferences.MODE_DARK) }
+        refreshThemeSegments()
+        MotionUtils.attachPressSpring(themeSegmentSystem)
+        MotionUtils.attachPressSpring(themeSegmentLight)
+        MotionUtils.attachPressSpring(themeSegmentDark)
 
         checkUpdateRow.setOnClickListener {
             Haptics.tick(this)

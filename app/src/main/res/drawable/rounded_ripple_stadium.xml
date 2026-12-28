@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 按压水波纹（药丸形 999dp）：给药丸按钮用，遮罩和按钮形状完全一致。
+     20dp 的 rounded_ripple 放在药丸按钮上时，阴影到不了按钮两头的半圆，
+     看起来就是阴影没和按钮重叠。 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="?attr/colorControlHighlight">
+    <item android:id="@android:id/mask">
+        <shape android:shape="rectangle">
+            <corners android:radius="999dp" />
+            <solid android:color="#FFFFFF" />
+        </shape>
+    </item>
+</ripple>
