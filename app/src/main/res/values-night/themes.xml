@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.SmsAgent" parent="Theme.Material3.Light.NoActionBar">
+    <style name="Theme.SmsAgent" parent="Theme.Material3.Dark.NoActionBar">
         <item name="colorPrimary">@color/aurora_accent</item>
         <item name="colorOnPrimary">#FFFFFF</item>
         <item name="colorPrimaryContainer">@color/aurora_accent_bg</item>
@@ -10,16 +10,16 @@
         <item name="colorSecondaryContainer">@color/aurora_accent_bg</item>
         <item name="colorOnSecondaryContainer">@color/aurora_accent_dark</item>
         <item name="colorSurface">@color/aurora_canvas</item>
-        <item name="colorSurfaceContainer">#FFFFFF</item>
-        <item name="colorSurfaceContainerHigh">#F1F5F9</item>
+        <item name="colorSurfaceContainer">#1E293B</item>
+        <item name="colorSurfaceContainerHigh">#26334D</item>
         <item name="colorOnSurface">@color/aurora_text_primary</item>
         <item name="colorOnSurfaceVariant">@color/aurora_text_secondary</item>
         <item name="colorOutline">@color/aurora_glass_border</item>
         <item name="colorOutlineVariant">@color/aurora_divider</item>
         <item name="android:colorBackground">@color/aurora_canvas</item>
         <item name="android:windowBackground">@color/aurora_canvas</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:enforceNavigationBarContrast">false</item>
