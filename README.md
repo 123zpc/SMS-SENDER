@@ -2,6 +2,7 @@
 
 [![Android Build](https://github.com/123zpc/SMS-SENDER/actions/workflows/android-build.yml/badge.svg)](https://github.com/123zpc/SMS-SENDER/actions)
 [![Release](https://img.shields.io/github/v/release/123zpc/SMS-SENDER)](https://github.com/123zpc/SMS-SENDER/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 Android 短信自动转发应用。收到短信后按配置的 HTTP API 转发出去，支持验证码提取和失败补偿重发。纯白极简界面，支持浅色 / 深色主题切换。
 
