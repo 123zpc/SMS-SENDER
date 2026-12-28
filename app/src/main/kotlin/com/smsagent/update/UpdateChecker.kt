@@ -3,6 +3,7 @@ package com.smsagent.update
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import com.smsagent.R
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
