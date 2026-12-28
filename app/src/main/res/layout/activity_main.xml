@@ -236,11 +236,6 @@
                             android:textSize="12.5sp"
                             android:textStyle="bold" />
 
-                        <ImageView
-                            android:layout_width="16dp"
-                            android:layout_height="16dp"
-                            android:importantForAccessibility="no"
-                            android:src="@drawable/ic_chevron_right_24" />
                     </LinearLayout>
 
                     <!-- Hero Wave Analytics Card -->
@@ -655,11 +650,6 @@
                                     android:textSize="11.5sp" />
                             </LinearLayout>
 
-                            <ImageView
-                                android:layout_width="16dp"
-                                android:layout_height="16dp"
-                                android:importantForAccessibility="no"
-                                android:src="@drawable/ic_chevron_right_24" />
                         </LinearLayout>
 
                         <LinearLayout
@@ -706,11 +696,6 @@
                                     android:textSize="11sp"
                                     android:textStyle="bold" />
 
-                                <ImageView
-                                    android:layout_width="16dp"
-                                    android:layout_height="16dp"
-                                    android:importantForAccessibility="no"
-                                    android:src="@drawable/ic_chevron_right_24" />
                             </LinearLayout>
                         </LinearLayout>
                     </LinearLayout>
@@ -1068,18 +1053,10 @@
                         android:orientation="vertical"
                         android:paddingVertical="16dp">
 
-                        <ImageView
-                            android:layout_width="70dp"
-                            android:layout_height="70dp"
-                            android:background="@drawable/aurora_app_icon_bg"
-                            android:importantForAccessibility="no"
-                            android:padding="17dp"
-                            android:src="@drawable/app_logo" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
                             android:text="SMS-SENDER"
                             android:textColor="@color/aurora_text_primary"
                             android:textSize="20sp"
@@ -1140,11 +1117,6 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginEnd="6dp" />
 
-                            <ImageView
-                                android:layout_width="16dp"
-                                android:layout_height="16dp"
-                                android:importantForAccessibility="no"
-                                android:src="@drawable/ic_chevron_right_24" />
                         </LinearLayout>
 
                         <View
@@ -1436,11 +1408,6 @@
                                     android:textSize="11.5sp"
                                     android:textStyle="bold" />
 
-                                <ImageView
-                                    android:layout_width="16dp"
-                                    android:layout_height="16dp"
-                                    android:importantForAccessibility="no"
-                                    android:src="@drawable/ic_chevron_right_24" />
                             </LinearLayout>
                         </LinearLayout>
                     </LinearLayout>
@@ -1488,11 +1455,6 @@
                                 android:textSize="11.5sp"
                                 android:textStyle="bold" />
 
-                            <ImageView
-                                android:layout_width="16dp"
-                                android:layout_height="16dp"
-                                android:importantForAccessibility="no"
-                                android:src="@drawable/ic_chevron_right_24" />
                         </LinearLayout>
 
                         <View
@@ -1526,11 +1488,6 @@
                                 android:layout_marginEnd="6dp"
                                 android:text="去设置" />
 
-                            <ImageView
-                                android:layout_width="16dp"
-                                android:layout_height="16dp"
-                                android:importantForAccessibility="no"
-                                android:src="@drawable/ic_chevron_right_24" />
                         </LinearLayout>
                     </LinearLayout>
 
@@ -1572,11 +1529,6 @@
                                 android:text="123zpc/SMS-SENDER"
                                 android:textColor="@color/aurora_accent" />
 
-                            <ImageView
-                                android:layout_width="16dp"
-                                android:layout_height="16dp"
-                                android:importantForAccessibility="no"
-                                android:src="@drawable/ic_chevron_right_24" />
                         </LinearLayout>
 
                         <View
