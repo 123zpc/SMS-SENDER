@@ -1,10 +1,15 @@
 package com.smsagent
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.CheckBox
 import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.smsagent.data.SmsForwardStatus
@@ -126,6 +131,27 @@ class SmsHistoryAdapter(
 
         holder.checkbox.setOnClickListener { toggleSelection() }
         holder.rowRoot.setOnClickListener { toggleSelection() }
+
+        // 长按看全文：卡片只显示前 3 行，长按弹出窗口显示完整短信内容。
+        holder.rowRoot.setOnLongClickListener {
+            showFullSmsDialog(context, item)
+            true
+        }
+    }
+
+    private fun showFullSmsDialog(context: Context, item: SmsHistoryItem) {
+        val message = TimeFormatter.format(item.timestamp) + "\n\n" + item.body
+        AlertDialog.Builder(context)
+            .setTitle(item.sender.ifBlank { "未知号码" })
+            .setMessage(message)
+            .setPositiveButton(R.string.sms_dialog_close) { dialog, _ -> dialog.dismiss() }
+            .setNeutralButton(R.string.console_copy) { _, _ ->
+                val clipboard =
+                    context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                clipboard?.setPrimaryClip(ClipData.newPlainText("sms", item.body))
+                Toast.makeText(context, R.string.sms_copied, Toast.LENGTH_SHORT).show()
+            }
+            .show()
     }
 
     override fun getItemCount(): Int = items.size
