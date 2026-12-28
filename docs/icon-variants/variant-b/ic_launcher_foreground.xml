@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  桌面自适应图标 - 前景层（方案 B：蓝渐变底）
+  白色实心纸飞机 + 品牌蓝折痕线，配蓝渐变背景。
+  如选用此方案，把这两个文件覆盖到
+  app/src/main/res/drawable/ic_launcher_foreground.xml 和
+  app/src/main/res/drawable/ic_launcher_background.xml。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 主体纸飞机 - 实心填充 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M82,26 L26,54 L50,64 L60,82 L82,26 Z" />
+    <!-- 纸飞机折痕线 -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M82,26 L50,64"
+        android:strokeColor="#4F46E5"
+        android:strokeLineCap="round"
+        android:strokeWidth="4" />
+</vector>
