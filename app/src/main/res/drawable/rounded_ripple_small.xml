@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 按压水波纹（小圆角 9dp）：给分段选择器里的按钮用，与选中态的
+     segmented_active_bg（9dp 圆角）贴合。卡片和药丸用 rounded_ripple（20dp）。 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="?attr/colorControlHighlight">
+    <item android:id="@android:id/mask">
+        <shape android:shape="rectangle">
+            <corners android:radius="9dp" />
+            <solid android:color="#FFFFFF" />
+        </shape>
+    </item>
+</ripple>
