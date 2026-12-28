@@ -1,9 +1,9 @@
 # SMS SENDER
 
 [![Android Build](https://github.com/123zpc/SMS-SENDER/actions/workflows/android-build.yml/badge.svg)](https://github.com/123zpc/SMS-SENDER/actions)
-[![Release Version](https://img.shields.io/badge/release-v1.3.3-blue.svg)](https://github.com/123zpc/SMS-SENDER/releases)
+[![Release Version](https://img.shields.io/badge/release-v1.3.2-blue.svg)](https://github.com/123zpc/SMS-SENDER/releases)
 
-Android 短信自动转发应用。收到短信后按配置的 HTTP API 转发出去，支持验证码提取和失败补偿重发。当前版本 v1.3.3，纯白极简界面，支持浅色 / 深色主题切换。
+Android 短信自动转发应用。收到短信后按配置的 HTTP API 转发出去，支持验证码提取和失败补偿重发。当前版本 v1.3.2，纯白极简界面，支持浅色 / 深色主题切换。
 
 ## 功能
 
@@ -19,7 +19,7 @@ Android 短信自动转发应用。收到短信后按配置的 HTTP API 转发�
 
 ## 安装与更新
 
-从 [Releases](https://github.com/123zpc/SMS-SENDER/releases) 下载最新版 `SMS-SENDER-v1.3.3.apk` 安装。最低支持 Android 8.0（API 26）。
+从 [Releases](https://github.com/123zpc/SMS-SENDER/releases) 下载最新版 `SMS-SENDER.apk` 安装。最低支持 Android 8.0（API 26）。
 
 - 应用内更新：打开配置页 →「版本与更新」→「检查更新」，有新版时会弹出下载提示。点「下载 APK」后应用内下载，完成后直接弹出安装；同签名升级会保留配置和数据，直接替换。
 - 更新检查调用 GitHub Releases 接口；若提示请求频率受限，是 GitHub 对未登录请求的次数限制，稍后再试即可。v1.3.3 起更新检查首选 `releases/latest` 跳转（不占 API 次数），只有发现新版、需要更新日志时才调一次接口。
