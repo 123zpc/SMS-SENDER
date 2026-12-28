@@ -47,6 +47,13 @@
     <string name="last_trigger_empty">暂无记录</string>
     <string name="last_forward_label">最近转发结果</string>
     <string name="last_forward_empty">暂无记录</string>
+    <string name="last_forward_success">转发成功</string>
+    <string name="last_forward_failed">转发失败</string>
+
+    <string name="theme_section_title">外观</string>
+    <string name="theme_system">跟随系统</string>
+    <string name="theme_light">浅色</string>
+    <string name="theme_dark">深色</string>
 
     <!-- Logs / Console -->
     <string name="event_log_label">本地日志</string>
@@ -102,6 +109,8 @@
     <string name="update_status_latest">已是最新</string>
     <string name="update_status_available">新版本 %1$s</string>
     <string name="update_status_failed">检查失败</string>
+    <string name="update_rate_limited">GitHub API 请求频率受限，请稍后再试</string>
+    <string name="update_rate_limited_timed">GitHub API 请求频率受限，约 %1$s 后再试</string>
     <string name="update_dialog_title">发现新版本 %1$s</string>
     <string name="update_dialog_download">下载 APK</string>
     <string name="update_dialog_open_release">Release 页面</string>
@@ -109,5 +118,8 @@
     <string name="update_dialog_later">稍后</string>
     <string name="update_toast_latest">当前已是最新版本 (v%1$s)</string>
     <string name="update_open_failed">无法打开下载链接</string>
+    <string name="update_downloading">正在下载更新…</string>
+    <string name="update_download_started">开始下载更新，完成后会弹出安装</string>
+    <string name="update_install_open_failed">无法打开安装界面，请到文件管理器手动安装下载好的 APK</string>
     <string name="about_footer">SMS SENDER · 开发者 ZPC</string>
 </resources>

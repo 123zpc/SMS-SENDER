@@ -37,6 +37,17 @@
     <color name="console_text">#1E293B</color>
     <color name="console_muted">#64748B</color>
 
+    <!-- Liquid glass tab bar tint -->
+    <color name="liquid_glass_tab_tint">#B3FFFFFF</color>
+
+    <!-- Segmented control -->
+    <color name="segmented_track_bg_color">#F1F5F9</color>
+    <color name="segmented_active_bg_color">#FFFFFF</color>
+
+    <!-- Charts -->
+    <color name="chart_track">#E2E8F0</color>
+    <color name="chart_baseline">#140F172A</color>
+
     <!-- Compatibility aliases for shared drawables/legacy resources -->
     <color name="ios_bg_grouped">@color/aurora_canvas</color>
     <color name="ios_bg_card">@color/aurora_glass_solid</color>
