@@ -1,84 +1,92 @@
-# 📱 SMS SENDER
+# SMS SENDER
 
 [![Android Build](https://github.com/123zpc/SMS-SENDER/actions/workflows/android-build.yml/badge.svg)](https://github.com/123zpc/SMS-SENDER/actions)
-[![Release Version](https://img.shields.io/badge/release-v1.2.0-blue.svg)](https://github.com/123zpc/SMS-SENDER/releases)
-[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Release Version](https://img.shields.io/badge/release-v1.3.3-blue.svg)](https://github.com/123zpc/SMS-SENDER/releases)
 
-**SMS SENDER** 是一款专为高可靠性、极低功耗设计的 Android 短信自动转发与防漏补偿系统。项目基于现代 **Material 3** 规范构建，旨在打通移动终端与各种云端推送（如 Bark 等）的通信桥梁。无论是个人的验证码提取、通知分发还是系统状态监控，SMS SENDER 均能提供工业级的稳定性保障。
+Android 短信自动转发应用。收到短信后按配置的 HTTP API 转发出去，支持验证码提取和失败补偿重发。当前版本 v1.3.3，纯白极简界面，支持浅色 / 深色主题切换。
 
----
+## 功能
 
-## ⚡ 核心架构与工程设计
+- **短信转发**：收到短信后按配置的推送 API 地址转发，支持 Bark 等 HTTP 推送服务。
+- **验证码提取**：自动从短信正文提取 4–8 位数字验证码，推送标题可直接显示验证码。
+- **双轨监听**：系统短信广播（`SMS_RECEIVED`）+ 收件箱数据库监听（`ContentObserver`），一路收不到时另一路补上，减少漏发。
+- **去重**：按（发件人 + 内容）哈希去重，30 秒内的重复短信只发一次。
+- **失败重试**：转发失败时记录入库，网络恢复后由 WorkManager 自动重发。
+- **低功耗保活**：只在发网络请求期间持有 WakeLock；前台服务用最低优先级通知（`IMPORTANCE_MIN`），不做高频轮询。
+- **手动转发**：短信页可搜索、勾选多条短信手动转发。
+- **应用内更新**：配置页可检查更新，启动时可自动检查（默认开启，间隔 12 小时）。
 
-### 1. 🌐 双轨并发冗余监听架构 (Dual-Track Redundant System)
-为应对国产 Android 手机对后台进程、广播分发以及系统休眠的限制，SMS SENDER 采用**双轨并发冗余监听架构**，从根本上杜绝漏发：
-*   **第一轨（系统广播捕获）**：基于 `Telephony.SMS_RECEIVED` 静态广播，在系统分发层面秒级拉起，无需 App 常驻前台即可瞬时捕获短信流。
-*   **第二轨（收件箱数据库监视）**：依托 `ContentObserver` 实时监视 `content://sms/inbox` 系统收件箱变动。确保即使在系统广播丢失或被系统策略拦截时，也能直接在数据库写入层捞取短信。
+## 安装与更新
 
-### 2. 🛡️ Room 级毫秒防抖与高并发去重 (Room-based Deduplication)
-双轨并发势必带来重复数据的处理挑战。SMS SENDER 在本地集成 **Room 数据库**，设计了毫秒级去重引擎：
-*   利用 `(发件人 + 内容).hashCode()` 生成消息的唯一哈希指纹。
-*   每次接收到新消息时，在毫秒级内检索近 30 秒的指纹记录，重复指纹消息一律予以物理忽略，确保下游推送不被短信刷屏。
+从 [Releases](https://github.com/123zpc/SMS-SENDER/releases) 下载最新版 `SMS-SENDER-v1.3.3.apk` 安装。最低支持 Android 8.0（API 26）。
 
-### 3. 🔋 智能休眠与极低功耗保活 (Ultra-low Power Keeping)
-*   **短时唤醒锁 (Short-lived WakeLock)**：系统仅在 OkHttp 网络请求发起至响应/异常的极短生命周期内持有 `WakeLock`，请求完毕立刻释放，避免 CPU 处于高耗电工作态。
-*   **低功耗前台服务**：采用 `IMPORTANCE_MIN` 最低优先级通知维持前台服务优先级。不设置死循环，不做高频无意义轮询，完美契合 HyperOS / MIUI 等系统的绿色功耗要求。
+- 应用内更新：打开配置页 →「版本与更新」→「检查更新」，有新版时会弹出下载提示。点「下载 APK」后应用内下载，完成后直接弹出安装；同签名升级会保留配置和数据，直接替换。
+- 更新检查调用 GitHub Releases 接口；若提示请求频率受限，是 GitHub 对未登录请求的次数限制，稍后再试即可。v1.3.3 起更新检查首选 `releases/latest` 跳转（不占 API 次数），只有发现新版、需要更新日志时才调一次接口。
 
-### 4. 🔄 网络恢复补偿重试 (Event-driven Retries via WorkManager)
-*   当转发时遇到无网络或接口异常，短信记录入库标记为 `FAILED`。
-*   系统不会常驻高能耗定时器去重新连接，而是使用 **WorkManager** 挂起一个一次性约束任务——仅当系统检测到网络重新连接（`NetworkType.CONNECTED`）时执行一次补偿扫库，自动将积压的失败记录打包重发，极致省电且优雅。
+## 配置要点
 
+首次打开应用，按首页提示完成两项配置：
 
+1. **推送 API 地址**：填入接收端的 HTTP API 地址，支持占位符。以 Bark 为例：
 
-## ⚙️ 远程推送 API 配置
+   ```text
+   https://api.day.app/你的Key/{title}/{body}
+   ```
 
-在首屏 API 配置框中，您可以填写符合您推送接收端的 HTTP API URL。
+   | 占位符 | 说明 | 示例 |
+   |---|---|---|
+   | `{title}` | 推送标题。验证码短信为「验证码 123456」，普通短信为发件人号码 | 验证码 654321 |
+   | `{sender}` | 发件人号码 | +86 10086 |
+   | `{time}` | 接收时间（yyyy-MM-dd HH:mm:ss） | 2026-07-12 21:05:00 |
+   | `{body}` | 短信正文 | 【中国移动】您的验证码是 654321，请于 5 分钟内输入。 |
+   | `{code}` | 提取到的验证码，未匹配时为空 | 654321 |
 
-### 推荐模板 (以 Bark 为例)
-```text
-https://api.day.app/您的Key/{title}/{body}
-```
+2. **短信权限**：授予接收和读取短信权限，并按提示关闭电池优化，否则后台可能收不到短信。
 
-### 可用动态占位符
-| 占位符 | 描述 | 示例 |
-|---|---|---|
-| `{title}` | 智能生成的标题（验证码短信为“验证码 123456”，普通短信为“发件人号码”） | 验证码 654321 |
-| `{sender}` | 发件人号码 | +86 10086 |
-| `{time}` | 消息接收的格式化本地时间 (yyyy-MM-dd HH:mm:ss) | 2026-07-12 21:05:00 |
-| `{body}` | 完整的短信正文内容 | 【中国移动】您的验证码是 654321，请于 5 分钟内输入。 |
-| `{code}` | 智能正则提取的 4 到 8 位验证码数字，未匹配时为空 | 654321 |
+配置页的「最近」列表可查看每条短信的转发状态：只显示成功 / 失败，再点一次可看具体原因。
 
----
+## 权限说明
 
-## 🔒 权限指南 & 厂商适配
+应用声明的权限：
 
-### 声明权限
-项目在配置文件中声明了以下权限，完全符合 Android 安全规范：
-*   **运行时申请**：`RECEIVE_SMS`、`READ_SMS`、`POST_NOTIFICATIONS` (Android 13+，用于展示保活通知)
-*   **系统功能支持**：`INTERNET`、`WAKE_LOCK`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_DATA_SYNC`
+- `RECEIVE_SMS`、`READ_SMS`：接收和读取短信，核心功能必需。
+- `POST_NOTIFICATIONS`（Android 13+）：显示保活通知。
+- `INTERNET`、`WAKE_LOCK`、`FOREGROUND_SERVICE`：联网转发和后台保活。
 
-### 💡 小米 (HyperOS / MIUI) 专属适配说明
-在小米等系统上，短信验证码等敏感信息通常会被系统判定为“通知类短信”并单独拦截。
-*   **系统机制**：Android 标准的动态权限申请对该私有权限无效。
-*   **智能引导**：SMS SENDER 内部实现了小米 AppOps 操作码 (`10018`) 的深度探测。若检测到未开启，会在首次装载时智能弹出拦截引导，点击“去开启”一键直达小米权限管理页，只需找到“短信”并设置为允许即可。
-*   **弹窗防骚扰**：若您暂不需要此项，点击“暂不开启”后系统将记住您的选择，不再重复弹出。
+小米 / HyperOS 机型：系统会把部分短信归为「通知类短信」单独拦截，标准权限申请打不开这项。应用会检测 AppOps（`10018`）是否开启，未开启时弹出引导，点击「去开启」直达系统权限页，找到「短信」设为允许即可；点「暂不开启」后不再重复弹出。
 
-## 🛠️ 本地编译构建
+## 开发与打包
 
-### 命令行构建
-确保您本地的 Java 版本为 **Java 17** 及以上。在项目根目录下执行：
+### 本地构建
+
+需要 JDK 17。项目根目录执行：
+
 ```bash
-# Windows 环境
+# Windows
 .\gradlew.bat assembleDebug
 
-# Linux / MacOS 环境
-chmod +x ./gradlew
+# Linux / macOS
 ./gradlew assembleDebug
 ```
-构建出的 Debug 包输出在：`app/build/outputs/apk/debug/app-debug.apk` office/debug 目录。
 
----
+产物在 `app/build/outputs/apk/debug/app-debug.apk`。
 
-## 📝 开源许可
+### CI 与发版
 
-本项目基于 **[MIT License](LICENSE)** 协议开源。在遵守开源协议的前提下，欢迎各位开发者进行二次分发或提出 PR！
+GitHub Actions（`.github/workflows/android-build.yml`）：
+
+- 推送到 `main` / `develop` 分支：只构建，打包产物上传为 artifact，不发版。
+- 推送 `v*` 标签：构建后自动创建正式 Release，附带按版本命名的 APK 与 SHA-256 校验文件。
+
+发版流程：先合入 `main`，再打标签并推送，例如：
+
+```bash
+git tag v1.3.3
+git push origin v1.3.3
+```
+
+应用内更新读取的是 `releases/latest`，只有正式 Release 能被已安装用户收到。
+
+### 技术栈
+
+Kotlin、Room、WorkManager、OkHttp、Material 3。最低 SDK 26，目标 SDK 36。
