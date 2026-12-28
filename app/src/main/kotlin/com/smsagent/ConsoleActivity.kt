@@ -1,6 +1,5 @@
 package com.smsagent
 
-import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -9,12 +8,14 @@ import android.net.Uri
 import android.os.Bundle
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
 import com.smsagent.state.EventLogStore
+import com.smsagent.ui.ThemePreferences
 import com.smsagent.util.TimeFormatter
 
-class ConsoleActivity : Activity() {
+class ConsoleActivity : AppCompatActivity() {
 
     private lateinit var consoleOutput: TextView
     private lateinit var consoleInput: TextInputEditText
@@ -25,6 +26,7 @@ class ConsoleActivity : Activity() {
     private lateinit var clearButton: MaterialButton
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        ThemePreferences.applySavedMode(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_console)
 

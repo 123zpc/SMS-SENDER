@@ -7,6 +7,7 @@ import android.widget.CheckBox
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
+import com.smsagent.data.SmsForwardStatus
 import com.smsagent.sms.VerificationCodeExtractor
 import com.smsagent.ui.MotionUtils
 import com.smsagent.util.TimeFormatter
@@ -19,6 +20,11 @@ data class SmsHistoryItem(
     val isRead: Boolean,
     var isSelected: Boolean = false,
     var isForwarded: Boolean = false,
+    /** 最近一条转发记录的状态：SENT / FAILED / null（无记录）。 */
+    var forwardStatus: String? = null,
+    /** 最近一条转发记录的失败原因（仅 FAILED 时有值）。 */
+    var forwardError: String? = null,
+    var isDetailExpanded: Boolean = false,
 )
 
 class SmsHistoryAdapter(
@@ -36,6 +42,7 @@ class SmsHistoryAdapter(
         val tagRow: View = view.findViewById(R.id.smsTagRow)
         val codeBadge: TextView = view.findViewById(R.id.smsCodeBadge)
         val forwardBadge: TextView = view.findViewById(R.id.smsForwardBadge)
+        val detailText: TextView = view.findViewById(R.id.smsDetailText)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
@@ -62,14 +69,43 @@ class SmsHistoryAdapter(
             holder.codeBadge.visibility = View.GONE
         }
 
-        if (item.isForwarded) {
-            holder.forwardBadge.text = "已转发"
-            holder.forwardBadge.setTextColor(ContextCompat.getColor(context, R.color.aurora_emerald))
-            holder.forwardBadge.setBackgroundResource(R.drawable.pill_emerald)
-        } else {
-            holder.forwardBadge.text = "未转发"
-            holder.forwardBadge.setTextColor(ContextCompat.getColor(context, R.color.aurora_text_secondary))
-            holder.forwardBadge.setBackgroundResource(R.drawable.segmented_track_bg)
+        // 状态只显示成功 / 失败 / 未转发；点状态再看具体原因。
+        when (item.forwardStatus) {
+            SmsForwardStatus.SENT -> {
+                holder.forwardBadge.text = "成功"
+                holder.forwardBadge.setTextColor(
+                    ContextCompat.getColor(context, R.color.aurora_emerald),
+                )
+                holder.forwardBadge.setBackgroundResource(R.drawable.pill_emerald)
+            }
+            SmsForwardStatus.FAILED -> {
+                holder.forwardBadge.text = "失败"
+                holder.forwardBadge.setTextColor(
+                    ContextCompat.getColor(context, R.color.aurora_rose),
+                )
+                holder.forwardBadge.setBackgroundResource(R.drawable.status_pill_error)
+            }
+            else -> {
+                holder.forwardBadge.text = "未转发"
+                holder.forwardBadge.setTextColor(
+                    ContextCompat.getColor(context, R.color.aurora_text_secondary),
+                )
+                holder.forwardBadge.setBackgroundResource(R.drawable.segmented_track_bg)
+            }
+        }
+        holder.detailText.text = when (item.forwardStatus) {
+            SmsForwardStatus.FAILED ->
+                item.forwardError?.trim().orEmpty().ifBlank { "转发失败，未记录具体原因" }
+            SmsForwardStatus.SENT -> "转发成功"
+            else -> "尚未转发，可勾选后转发"
+        }
+        holder.detailText.visibility = if (item.isDetailExpanded) View.VISIBLE else View.GONE
+        holder.forwardBadge.setOnClickListener {
+            item.isDetailExpanded = !item.isDetailExpanded
+            val position = holder.bindingAdapterPosition
+            if (position != RecyclerView.NO_POSITION) {
+                notifyItemChanged(position)
+            }
         }
         holder.tagRow.visibility = View.VISIBLE
 

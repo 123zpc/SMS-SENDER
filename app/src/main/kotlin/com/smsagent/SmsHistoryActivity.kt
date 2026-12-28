@@ -1,7 +1,6 @@
 package com.smsagent
 
 import android.Manifest
-import android.app.Activity
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
@@ -11,15 +10,17 @@ import android.widget.ImageButton
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
 import com.smsagent.dispatcher.SmsDispatcher
 import com.smsagent.dispatcher.SmsSource
 import com.smsagent.sms.IncomingSms
+import com.smsagent.ui.ThemePreferences
 import kotlin.concurrent.thread
 
-class SmsHistoryActivity : Activity() {
+class SmsHistoryActivity : AppCompatActivity() {
 
     private lateinit var backButton: ImageButton
     private lateinit var selectAllPanel: View
@@ -33,6 +34,7 @@ class SmsHistoryActivity : Activity() {
     private var smsItems: List<SmsHistoryItem> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        ThemePreferences.applySavedMode(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_sms_history)
 

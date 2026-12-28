@@ -2,12 +2,12 @@ package com.smsagent
 
 import android.Manifest
 import android.animation.ObjectAnimator
-import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -23,6 +23,7 @@ import android.widget.ProgressBar
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -48,9 +49,11 @@ import com.smsagent.ui.AuroraBackgroundView
 import com.smsagent.ui.HourlyBarChartView
 import com.smsagent.ui.MotionUtils
 import com.smsagent.ui.SparklineAreaView
+import com.smsagent.ui.ThemePreferences
 import com.smsagent.update.UpdateCheckResult
 import com.smsagent.update.UpdateChecker
 import com.smsagent.update.UpdateInfo
+import com.smsagent.update.UpdateInstaller
 import com.smsagent.update.UpdatePreferences
 import com.smsagent.observer.SmsObserver
 import com.smsagent.util.BatteryOptimizationHelper
@@ -61,7 +64,7 @@ import java.util.Calendar
 import java.util.Locale
 import kotlin.concurrent.thread
 
-class MainActivity : Activity() {
+class MainActivity : AppCompatActivity() {
 
     // Top bar
     private lateinit var topBarTitle: TextView
@@ -95,7 +98,14 @@ class MainActivity : Activity() {
     private lateinit var lastTriggerValue: TextView
     private lateinit var sparklineAreaView: SparklineAreaView
     private lateinit var successRateValue: TextView
+    private lateinit var lastForwardCard: View
     private lateinit var lastForwardResultValue: TextView
+    private lateinit var lastForwardResultDetail: TextView
+    private var lastForwardDetailExpanded: Boolean = false
+    private var lastForwardRendered: String = ""
+    private lateinit var themeSegmentSystem: TextView
+    private lateinit var themeSegmentLight: TextView
+    private lateinit var themeSegmentDark: TextView
     private lateinit var retryFailedBar: View
     private lateinit var retryFailedText: TextView
     private lateinit var retryFailedButton: TextView
@@ -120,6 +130,7 @@ class MainActivity : Activity() {
     private lateinit var requestSmsPermissionButton: MaterialButton
     private lateinit var loadingProgress: ProgressBar
     private lateinit var selectedCountText: TextView
+    private lateinit var forwardPillContainer: View
     private lateinit var forwardSelectedButton: MaterialButton
     private lateinit var historyAdapter: SmsHistoryAdapter
     private var allSmsItems: List<SmsHistoryItem> = emptyList()
@@ -173,13 +184,16 @@ class MainActivity : Activity() {
     private var tapDownMillis: Long = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        ThemePreferences.applySavedMode(this)
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        val isNightMode = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
         WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = true
-            isAppearanceLightNavigationBars = true
+            isAppearanceLightStatusBars = !isNightMode
+            isAppearanceLightNavigationBars = !isNightMode
         }
         setContentView(R.layout.activity_main)
 
@@ -301,7 +315,12 @@ class MainActivity : Activity() {
         lastTriggerValue = findViewById(R.id.lastTriggerValue)
         sparklineAreaView = findViewById(R.id.sparklineAreaView)
         successRateValue = findViewById(R.id.successRateValue)
+        lastForwardCard = findViewById(R.id.lastForwardCard)
         lastForwardResultValue = findViewById(R.id.lastForwardResultValue)
+        lastForwardResultDetail = findViewById(R.id.lastForwardResultDetail)
+        themeSegmentSystem = findViewById(R.id.themeSegmentSystem)
+        themeSegmentLight = findViewById(R.id.themeSegmentLight)
+        themeSegmentDark = findViewById(R.id.themeSegmentDark)
         retryFailedBar = findViewById(R.id.retryFailedBar)
         retryFailedText = findViewById(R.id.retryFailedText)
         retryFailedButton = findViewById(R.id.retryFailedButton)
@@ -326,6 +345,7 @@ class MainActivity : Activity() {
         requestSmsPermissionButton = findViewById(R.id.requestSmsPermissionButton)
         loadingProgress = findViewById(R.id.loadingProgress)
         selectedCountText = findViewById(R.id.selectedCountText)
+        forwardPillContainer = findViewById(R.id.forwardPillContainer)
         forwardSelectedButton = findViewById(R.id.forwardSelectedButton)
 
         // Console
@@ -429,6 +449,91 @@ class MainActivity : Activity() {
                 barkApiInput.requestFocus()
             }
         }
+
+        // 外观：主题切换（跟随系统 / 浅色 / 深色），切完重建页面生效。
+        themeSegmentSystem.setOnClickListener { applyThemeMode(ThemePreferences.MODE_SYSTEM) }
+        themeSegmentLight.setOnClickListener { applyThemeMode(ThemePreferences.MODE_LIGHT) }
+        themeSegmentDark.setOnClickListener { applyThemeMode(ThemePreferences.MODE_DARK) }
+        refreshThemeSegments()
+        MotionUtils.attachPressSpring(themeSegmentSystem)
+        MotionUtils.attachPressSpring(themeSegmentLight)
+        MotionUtils.attachPressSpring(themeSegmentDark)
+
+        // 最近状态：默认只显示成功 / 失败，再点一次展开看具体原因。
+        lastForwardCard.setOnClickListener {
+            if (lastForwardRendered.isBlank()) return@setOnClickListener
+            lastForwardDetailExpanded = !lastForwardDetailExpanded
+            renderLastForwardResult()
+        }
+        MotionUtils.attachPressSpring(lastForwardCard)
+    }
+
+    private fun applyThemeMode(mode: Int) {
+        if (ThemePreferences.getThemeMode(this) == mode) return
+        ThemePreferences.setThemeMode(this, mode)
+        ThemePreferences.applySavedMode(this)
+        recreate()
+    }
+
+    private fun refreshThemeSegments() {
+        val mode = ThemePreferences.getThemeMode(this)
+        val segments = listOf(
+            themeSegmentSystem to ThemePreferences.MODE_SYSTEM,
+            themeSegmentLight to ThemePreferences.MODE_LIGHT,
+            themeSegmentDark to ThemePreferences.MODE_DARK,
+        )
+        segments.forEach { (view, segmentMode) ->
+            val selected = mode == segmentMode
+            view.setBackgroundResource(
+                if (selected) R.drawable.segmented_active_bg else android.R.color.transparent,
+            )
+            view.setTextColor(
+                getColor(
+                    if (selected) R.color.aurora_accent else R.color.aurora_text_secondary,
+                ),
+            )
+        }
+    }
+
+    /**
+     * 最近转发结果两段式：默认只显示成功 / 失败；点卡片展开后显示具体原因
+     * （存储的 "成功：原因，耗时 Xms" / "失败：原因，耗时 Xms" 去掉前缀即原因）。
+     * 新结果进来时自动收起。
+     */
+    private fun renderLastForwardResult() {
+        val stored = AgentStateStore.getLastForwardResult(this)
+        if (stored.isBlank()) {
+            lastForwardResultValue.text = getString(R.string.last_forward_empty)
+            lastForwardResultValue.setTextColor(getColor(R.color.aurora_text_secondary))
+            lastForwardResultDetail.visibility = View.GONE
+            lastForwardDetailExpanded = false
+            lastForwardRendered = ""
+            return
+        }
+        if (stored != lastForwardRendered) {
+            lastForwardDetailExpanded = false
+            lastForwardRendered = stored
+        }
+        val successful = stored.startsWith("成功")
+        val failed = stored.startsWith("失败")
+        lastForwardResultValue.text = when {
+            successful -> getString(R.string.last_forward_success)
+            failed -> getString(R.string.last_forward_failed)
+            else -> stored
+        }
+        lastForwardResultValue.setTextColor(
+            getColor(
+                when {
+                    successful -> R.color.aurora_emerald
+                    failed -> R.color.aurora_rose
+                    else -> R.color.aurora_text_primary
+                },
+            ),
+        )
+        val detail = stored.removePrefix("成功：").removePrefix("失败：").trim()
+        lastForwardResultDetail.text = detail
+        lastForwardResultDetail.visibility =
+            if (lastForwardDetailExpanded && detail.isNotBlank()) View.VISIBLE else View.GONE
     }
 
     private fun setupHistoryTab() {
@@ -468,6 +573,16 @@ class MainActivity : Activity() {
         }
         forwardSelectedButton.setOnClickListener { forwardSelectedSms() }
         MotionUtils.attachPressSpring(forwardSelectedButton)
+
+        // 键盘弹起时转发悬浮按钮贴着键盘：平时底部留 92dp 给液态玻璃底栏，
+        // 键盘出来后只留 12dp，否则按钮和键盘之间会空出一大块。
+        ViewCompat.setOnApplyWindowInsetsListener(forwardPillContainer) { view, insets ->
+            val imeVisible = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom > 0
+            val density = resources.displayMetrics.density
+            val paddingBottom = ((if (imeVisible) 12 else 92) * density).toInt()
+            view.setPadding(view.paddingLeft, view.paddingTop, view.paddingRight, paddingBottom)
+            insets
+        }
     }
 
     private fun setupConsoleTab() {
@@ -556,7 +671,9 @@ class MainActivity : Activity() {
             insets
         }
         liquidGlassNavBar.backdropSource = findViewById(R.id.liquidGlassBackdrop)
-        liquidGlassNavBar.overLight = true
+        val isNightMode = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        liquidGlassNavBar.overLight = !isNightMode
         liquidGlassNavBar.selectedTintColor = getColor(R.color.aurora_accent)
         liquidGlassNavBar.setTabs(
             listOf(
@@ -783,8 +900,7 @@ class MainActivity : Activity() {
             TimeFormatter.format(lastTriggerTime)
         }
 
-        lastForwardResultValue.text = AgentStateStore.getLastForwardResult(this)
-            .ifBlank { getString(R.string.last_forward_empty) }
+        renderLastForwardResult()
 
         if (MiuiPermissionHelper.isMiuiDevice()) {
             applyMiuiBadge(miuiQuickBadge, MiuiPermissionHelper.hasNotificationSmsPermission(this))
@@ -939,7 +1055,7 @@ class MainActivity : Activity() {
         updateStatusBadge.setTextColor(getColor(R.color.aurora_text_secondary))
 
         val currentVersion = UpdateChecker.getCurrentVersionName(this)
-        UpdateChecker.checkAsync(currentVersion) { result ->
+        UpdateChecker.checkAsync(this, currentVersion) { result ->
             if (isFinishing || isDestroyed) return@checkAsync
             isCheckingUpdate = false
             updateCheckSpinner.visibility = View.GONE
@@ -1010,7 +1126,17 @@ class MainActivity : Activity() {
                     R.string.update_dialog_open_release
                 },
             ) { _, _ ->
-                openUrl(info.apkDownloadUrl ?: info.htmlUrl)
+                val apkUrl = info.apkDownloadUrl
+                if (apkUrl != null) {
+                    // 应用内下载，完成后直接弹出安装（同签名升级，配置和数据保留）。
+                    UpdateInstaller.downloadAndInstall(
+                        this,
+                        apkUrl,
+                        "SMS-SENDER-${info.tagName}.apk",
+                    )
+                } else {
+                    openUrl(info.htmlUrl)
+                }
             }
             .setNegativeButton(R.string.update_dialog_later, null)
 
@@ -1204,14 +1330,22 @@ class MainActivity : Activity() {
         emptyStateLayout.visibility = View.GONE
 
         thread {
-            val forwardedIds = mutableSetOf<Long>()
-            val forwardedHashes = mutableSetOf<Int>()
+            // 最近一条转发记录（按 systemSmsId / 内容哈希取最新的一条，含失败原因）。
+            val statusById = mutableMapOf<Long, Triple<String, String?, Long>>()
+            val statusByHash = mutableMapOf<Int, Triple<String, String?, Long>>()
             runCatching {
                 val since90d = System.currentTimeMillis() - 90L * 24L * 60L * 60L * 1000L
                 SmsAgentDatabase.get(this).smsMessageDao().getRecentMessages(since90d).forEach { msg ->
-                    if (msg.status == SmsForwardStatus.SENT) {
-                        msg.systemSmsId?.let { forwardedIds.add(it) }
-                        forwardedHashes.add(msg.messageHash)
+                    val entry = Triple(msg.status, msg.lastError, msg.updatedAtMillis)
+                    msg.systemSmsId?.let { id ->
+                        val prev = statusById[id]
+                        if (prev == null || msg.updatedAtMillis >= prev.third) {
+                            statusById[id] = entry
+                        }
+                    }
+                    val prevHash = statusByHash[msg.messageHash]
+                    if (prevHash == null || msg.updatedAtMillis >= prevHash.third) {
+                        statusByHash[msg.messageHash] = entry
                     }
                 }
             }
@@ -1234,7 +1368,8 @@ class MainActivity : Activity() {
                         val timestamp = cursor.getLong(dateCol)
                         val isRead = cursor.getInt(readCol) == 1
                         val hash = (sender.ifBlank { "未知号码" } + body).hashCode()
-                        val isForwarded = id in forwardedIds || hash in forwardedHashes
+                        val statusEntry = statusById[id] ?: statusByHash[hash]
+                        val isForwarded = statusEntry?.first == SmsForwardStatus.SENT
                         list.add(
                             SmsHistoryItem(
                                 id = id,
@@ -1243,6 +1378,8 @@ class MainActivity : Activity() {
                                 timestamp = timestamp,
                                 isRead = isRead,
                                 isForwarded = isForwarded,
+                                forwardStatus = statusEntry?.first,
+                                forwardError = statusEntry?.second,
                             ),
                         )
                     }
