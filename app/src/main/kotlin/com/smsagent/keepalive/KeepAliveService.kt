@@ -9,7 +9,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.util.Log
 import com.smsagent.MainActivity
 import com.smsagent.R
@@ -163,6 +165,17 @@ class KeepAliveService : Service() {
                     "启动前台服务失败：${throwable.javaClass.name}",
                 )
             }
+        }
+
+        /**
+         * 强制刷新通知栏图标：先停掉保活服务（旧通知随之消失），500ms 后再启动
+         * （用当前 APK 的图标重发通知）。比只重发一次更彻底——系统先把旧通知
+         * 整个撤掉，再按新图标重新画。更新后通知栏图标没变时点一下。
+         */
+        fun refreshNotification(context: Context) {
+            val appContext = context.applicationContext
+            appContext.stopService(Intent(appContext, KeepAliveService::class.java))
+            Handler(Looper.getMainLooper()).postDelayed({ start(appContext) }, 500)
         }
     }
 }

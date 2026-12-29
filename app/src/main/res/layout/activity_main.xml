@@ -192,7 +192,7 @@
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
                 android:fillViewport="true"
-                android:paddingBottom="102dp"
+                android:paddingBottom="128dp"
                 android:scrollbars="none"
                 android:visibility="visible">
 
@@ -1034,7 +1034,7 @@
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
                 android:fillViewport="true"
-                android:paddingBottom="102dp"
+                android:paddingBottom="128dp"
                 android:scrollbars="none"
                 android:visibility="gone">
 
@@ -1491,6 +1491,39 @@
                                 android:text="去设置" />
 
                         </LinearLayout>
+
+                        <View
+                            style="@style/AuroraDivider"
+                            android:layout_marginHorizontal="16dp" />
+
+                        <LinearLayout
+                            android:id="@+id/refreshNotificationIconRow"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:foreground="@drawable/rounded_ripple"
+                            android:gravity="center_vertical"
+                            android:minHeight="48dp"
+                            android:orientation="horizontal"
+                            android:paddingHorizontal="16dp"
+                            android:paddingVertical="10dp">
+
+                            <TextView
+                                style="@style/AuroraRowTitle"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="@string/label_refresh_notification_icon" />
+
+                            <TextView
+                                style="@style/AuroraRowValue"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginEnd="6dp"
+                                android:text="刷新" />
+
+                        </LinearLayout>
                     </LinearLayout>
 
                     <!-- 更多 -->
@@ -1588,12 +1621,12 @@
         app:adaptiveTint="false"
         app:backdropSourceId="@id/liquidGlassBackdrop"
         app:bevelWidth="12dp"
-        app:blurAmount="0.12"
+        app:blurAmount="0.2"
         app:cornerRadius="999dp"
         app:dispersionStrength="0.08"
         app:glassMaterial="regular"
         app:glassTint="@color/liquid_glass_tab_tint"
-        app:glassTintStrength="0.95"
+        app:glassTintStrength="0.6"
         app:refractionHeight="14dp"
         app:saturation="100"
         app:sensorHighlight="true" />
