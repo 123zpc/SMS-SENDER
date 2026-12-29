@@ -69,16 +69,20 @@ object VerificationCodeExtractor {
             masked = pattern.replace(masked, " ")
         }
 
-        // 3. 中英文关键词前后语序匹配
+        // 3. 中英文关键词前后语序匹配：先在屏蔽后的文本上找（屏蔽掉日期/订单号/
+        //    手机号等干扰项，避免抓错）；没找到再在未屏蔽的文本上找一次——8 位
+        //    验证码恰好长得像日期（如 20261215）时，屏蔽会把它吃掉，第二遍才能找回来。
         val keywordRegexes = listOf(cnBeforeRegex, cnAfterRegex, enBeforeRegex, enAfterRegex)
-        for (regex in keywordRegexes) {
-            val match = regex.find(masked) ?: continue
-            val value = match.groupValues.getOrNull(1).orEmpty()
-            if (value.isNotBlank()) {
-                return if (value.startsWith("G-", ignoreCase = true)) {
-                    value.substring(2)
-                } else {
-                    value
+        for (text in listOf(masked, joined)) {
+            for (regex in keywordRegexes) {
+                val match = regex.find(text) ?: continue
+                val value = match.groupValues.getOrNull(1).orEmpty()
+                if (value.isNotBlank()) {
+                    return if (value.startsWith("G-", ignoreCase = true)) {
+                        value.substring(2)
+                    } else {
+                        value
+                    }
                 }
             }
         }
