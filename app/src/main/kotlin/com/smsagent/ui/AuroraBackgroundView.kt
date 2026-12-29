@@ -60,10 +60,11 @@ class AuroraBackgroundView @JvmOverloads constructor(
         0f,
         1f,
         intArrayOf(
-            Color.parseColor("#120EA5E9"),
+            Color.parseColor("#1E0EA5E9"),
+            Color.parseColor("#0C3B82F6"),
             Color.TRANSPARENT,
         ),
-        floatArrayOf(0f, 1f),
+        floatArrayOf(0f, 0.55f, 1f),
         Shader.TileMode.CLAMP,
     )
 

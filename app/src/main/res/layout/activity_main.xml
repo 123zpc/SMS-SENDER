@@ -42,11 +42,11 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="bottom"
-            android:minHeight="60dp"
+            android:minHeight="54dp"
             android:orientation="horizontal"
             android:paddingHorizontal="20dp"
-            android:paddingTop="14dp"
-            android:paddingBottom="10dp">
+            android:paddingTop="10dp"
+            android:paddingBottom="6dp">
 
             <TextView
                 android:id="@+id/topBarTitle"
@@ -192,7 +192,8 @@
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
                 android:fillViewport="true"
-                android:paddingBottom="128dp"
+                android:overScrollMode="ifContentScrolls"
+                android:paddingBottom="90dp"
                 android:scrollbars="none"
                 android:visibility="visible">
 
@@ -202,8 +203,8 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:paddingHorizontal="16dp"
-                    android:paddingTop="4dp"
-                    android:paddingBottom="16dp">
+                    android:paddingTop="2dp"
+                    android:paddingBottom="0dp">
 
                     <!-- Contextual alert banner -->
                     <LinearLayout
@@ -243,12 +244,12 @@
                         android:id="@+id/heroStatsCard"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
+                        android:layout_weight="2.6"
                         android:background="@drawable/glass_hero_card_bg"
                         android:orientation="vertical"
                         android:paddingHorizontal="16dp"
-                        android:paddingTop="16dp"
-                        android:paddingBottom="14dp">
+                        android:paddingTop="12dp"
+                        android:paddingBottom="10dp">
 
                         <LinearLayout
                             android:layout_width="match_parent"
@@ -292,7 +293,7 @@
                                     android:includeFontPadding="false"
                                     android:text="0"
                                     android:textColor="@color/aurora_text_primary"
-                                    android:textSize="42sp"
+                                    android:textSize="36sp"
                                     android:textStyle="bold" />
                             </LinearLayout>
 
@@ -327,25 +328,28 @@
                             android:id="@+id/sparklineAreaView"
                             android:layout_width="match_parent"
                             android:layout_height="0dp"
-                            android:layout_marginTop="12dp"
+                            android:layout_marginTop="8dp"
                             android:layout_weight="1"
-                            android:minHeight="76dp" />
+                            android:minHeight="48dp" />
                     </LinearLayout>
 
                     <!-- Dual Metric Pills -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="8dp"
+                        android:layout_weight="0.5"
                         android:orientation="horizontal">
 
                         <LinearLayout
                             style="@style/AuroraGlassCard"
                             android:layout_width="0dp"
+                            android:layout_height="match_parent"
                             android:layout_marginEnd="6dp"
                             android:layout_weight="1"
+                            android:gravity="center_vertical"
                             android:paddingHorizontal="14dp"
-                            android:paddingVertical="12dp">
+                            android:paddingVertical="9dp">
 
                             <TextView
                                 android:layout_width="wrap_content"
@@ -370,13 +374,15 @@
                             android:id="@+id/lastForwardCard"
                             style="@style/AuroraGlassCard"
                             android:layout_width="0dp"
+                            android:layout_height="match_parent"
                             android:layout_marginStart="6dp"
                             android:layout_weight="1"
                             android:clickable="true"
                             android:focusable="true"
                             android:foreground="@drawable/rounded_ripple"
+                            android:gravity="center_vertical"
                             android:paddingHorizontal="14dp"
-                            android:paddingVertical="12dp">
+                            android:paddingVertical="9dp">
 
                             <TextView
                                 android:layout_width="wrap_content"
@@ -437,17 +443,27 @@
                             android:textStyle="bold" />
                     </LinearLayout>
 
+                    <Space
+                        android:layout_width="match_parent"
+                        android:layout_height="8dp"
+                        android:layout_weight="0.55"
+                        android:minHeight="8dp" />
+
                     <!-- API Webhook Card -->
                     <TextView
                         style="@style/AuroraSectionLabel"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="18dp"
+                        android:layout_marginTop="0dp"
+                        android:paddingBottom="5dp"
                         android:text="API Webhook" />
 
                     <LinearLayout
                         style="@style/AuroraGlassCard"
-                        android:padding="14dp">
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1.0"
+                        android:paddingHorizontal="14dp"
+                        android:paddingVertical="12dp">
 
                         <com.google.android.material.textfield.TextInputLayout
                             android:id="@+id/barkApiInputLayout"
@@ -472,15 +488,20 @@
                                 android:layout_height="wrap_content"
                                 android:fontFamily="sans-serif"
                                 android:inputType="textUri|textNoSuggestions"
-                                android:maxLines="3"
+                                android:maxLines="2"
                                 android:textColor="@color/aurora_text_primary"
                                 android:textSize="13.5sp" />
                         </com.google.android.material.textfield.TextInputLayout>
 
+                        <Space
+                            android:layout_width="match_parent"
+                            android:layout_height="8dp"
+                            android:layout_weight="1"
+                            android:minHeight="8dp" />
+
                         <HorizontalScrollView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="14dp"
                             android:scrollbars="none">
 
                             <LinearLayout
@@ -564,17 +585,22 @@
                             </LinearLayout>
                         </HorizontalScrollView>
 
+                        <Space
+                            android:layout_width="match_parent"
+                            android:layout_height="10dp"
+                            android:layout_weight="1"
+                            android:minHeight="10dp" />
+
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="18dp"
                             android:orientation="horizontal">
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/saveBarkApiButton"
                                 style="@style/Widget.Material3.Button"
                                 android:layout_width="0dp"
-                                android:layout_height="44dp"
+                                android:layout_height="42dp"
                                 android:layout_marginEnd="10dp"
                                 android:layout_weight="1.1"
                                 android:background="@drawable/pill_white_primary"
@@ -593,7 +619,7 @@
                                 android:id="@+id/sendTestForwardButton"
                                 style="@style/Widget.Material3.Button"
                                 android:layout_width="0dp"
-                                android:layout_height="44dp"
+                                android:layout_height="42dp"
                                 android:layout_weight="1"
                                 android:background="@drawable/pill_secondary_soft"
                                 android:insetTop="0dp"
@@ -608,15 +634,26 @@
                         </LinearLayout>
                     </LinearLayout>
 
+                    <Space
+                        android:layout_width="match_parent"
+                        android:layout_height="8dp"
+                        android:layout_weight="0.55"
+                        android:minHeight="8dp" />
+
                     <!-- Maintenance -->
                     <TextView
                         style="@style/AuroraSectionLabel"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="18dp"
+                        android:layout_marginTop="0dp"
+                        android:paddingBottom="5dp"
                         android:text="@string/section_maintenance" />
 
-                    <LinearLayout style="@style/AuroraGlassCard">
+                    <LinearLayout
+                        style="@style/AuroraGlassCard"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="0.3"
+                        android:gravity="center_vertical">
 
                         <LinearLayout
                             android:id="@+id/openAppSettingsRow"
@@ -626,10 +663,10 @@
                             android:focusable="true"
                             android:foreground="@drawable/rounded_ripple"
                             android:gravity="center_vertical"
-                            android:minHeight="52dp"
+                            android:minHeight="46dp"
                             android:orientation="horizontal"
                             android:paddingHorizontal="16dp"
-                            android:paddingVertical="10dp">
+                            android:paddingVertical="7dp">
 
                             <LinearLayout
                                 android:layout_width="0dp"
@@ -673,10 +710,10 @@
                                 android:focusable="true"
                                 android:foreground="@drawable/rounded_ripple"
                                 android:gravity="center_vertical"
-                                android:minHeight="48dp"
+                                android:minHeight="42dp"
                                 android:orientation="horizontal"
                                 android:paddingHorizontal="16dp"
-                                android:paddingVertical="10dp">
+                                android:paddingVertical="7dp">
 
                                 <TextView
                                     style="@style/AuroraRowTitle"
@@ -1577,8 +1614,8 @@
 
     </FrameLayout>
 
-    <!-- Native QWEA0/Liquid-Glass-Android LiquidGlassTabBar (ONLY component using Liquid Glass) -->
-    <com.example.liquidglass.LiquidGlassTabBar
+    <!-- Apple iOS 26-inspired Liquid Glass Tab Bar (ONLY component using Liquid Glass) -->
+    <com.smsagent.ui.AppleLiquidGlassTabBar
         android:id="@+id/liquidGlassNavBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -1588,15 +1625,8 @@
         android:minHeight="62dp"
         app:adaptiveTint="false"
         app:backdropSourceId="@id/liquidGlassBackdrop"
-        app:bevelWidth="12dp"
-        app:blurAmount="0.2"
         app:cornerRadius="999dp"
-        app:dispersionStrength="0.08"
         app:glassMaterial="regular"
-        app:glassTint="@color/liquid_glass_tab_tint"
-        app:glassTintStrength="0.6"
-        app:refractionHeight="14dp"
-        app:saturation="100"
         app:sensorHighlight="true" />
 
 </FrameLayout>

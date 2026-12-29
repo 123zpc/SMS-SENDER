@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PointF
 import android.graphics.Shader
+import android.graphics.Typeface
 import android.util.AttributeSet
 import android.view.View
 import android.view.animation.DecelerateInterpolator
@@ -55,6 +56,18 @@ class SparklineAreaView @JvmOverloads constructor(
         color = Color.parseColor("#2563EB")
     }
 
+    private val emptyLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = Color.parseColor("#382563EB")
+    }
+
+    private val emptyHintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = ContextCompat.getColor(context, R.color.aurora_text_tertiary)
+        typeface = Typeface.MONOSPACE
+        textAlign = Paint.Align.CENTER
+        alpha = 180
+    }
+
     private val linePath = Path()
     private val fillPath = Path()
     private val computedPoints = mutableListOf<PointF>()
@@ -63,6 +76,8 @@ class SparklineAreaView @JvmOverloads constructor(
         val density = resources.displayMetrics.density
         strokePaint.strokeWidth = 2.2f * density
         baselinePaint.strokeWidth = 0.8f * density
+        emptyLinePaint.strokeWidth = 1.4f * density
+        emptyHintPaint.textSize = 11f * density
     }
 
     fun setData(values: List<Int>, animate: Boolean = true) {
@@ -140,10 +155,21 @@ class SparklineAreaView @JvmOverloads constructor(
         val usableW = w - padEnd
         val usableH = h - padTop - padBottom
 
-        // 坐标轴一直画：没数据时只剩淡淡的两条轴线，趋势区看着是一张空图表，而不是一块空白。
+        // 三条极淡参考线 + 无数据时的水平基线与居中提示，避免自适应拉高后显得像一块空白。
+        canvas.drawLine(0f, padTop, w, padTop, baselinePaint)
         canvas.drawLine(0f, padTop + usableH * 0.5f, w, padTop + usableH * 0.5f, baselinePaint)
         canvas.drawLine(0f, h - padBottom, w, h - padBottom, baselinePaint)
-        if (!hasRealData || dataPoints.size < 2) return
+        if (!hasRealData || dataPoints.size < 2) {
+            val baseY = h - padBottom
+            canvas.drawLine(0f, baseY, w, baseY, emptyLinePaint)
+            canvas.drawText(
+                "暂无 24H 转发数据",
+                w * 0.5f,
+                padTop + usableH * 0.5f - 6f * density,
+                emptyHintPaint,
+            )
+            return
+        }
 
         computedPoints.clear()
         val step = usableW / (dataPoints.size - 1)

@@ -38,7 +38,7 @@
     <color name="console_muted">#64748B</color>
 
     <!-- Liquid glass tab bar tint -->
-    <color name="liquid_glass_tab_tint">#FFFFFF</color>
+    <color name="liquid_glass_tab_tint">#00FFFFFF</color>
 
     <!-- Segmented control -->
     <color name="segmented_track_bg_color">#F1F5F9</color>

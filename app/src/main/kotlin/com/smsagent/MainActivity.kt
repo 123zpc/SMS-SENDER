@@ -24,6 +24,7 @@ import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
@@ -52,6 +53,7 @@ import com.smsagent.state.AgentStateStore
 import com.smsagent.ui.Haptics
 import com.smsagent.state.EventLogStore
 import com.smsagent.ui.AntigravityParticleView
+import com.smsagent.ui.AppleLiquidGlassTabBar
 import com.smsagent.ui.AuroraBackgroundView
 import com.smsagent.ui.HourlyBarChartView
 import com.smsagent.ui.MotionUtils
@@ -93,7 +95,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tabHistoryContainer: View
     private lateinit var tabConsoleContainer: View
     private lateinit var tabStatusContainer: View
-    private lateinit var liquidGlassNavBar: LiquidGlassTabBar
+    private lateinit var liquidGlassNavBar: AppleLiquidGlassTabBar
+    private val tabLoc = IntArray(2)
+    private val navLoc = IntArray(2)
     private var currentTabIndex: Int = TAB_CONFIG
     // 代码同步 tabBar 选中态时，库会触发 onTabSelected；置位期间忽略它，避免递归切页。
     private var suppressTabSelectedCallback = false
@@ -276,6 +280,8 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         auroraBackgroundView.startMotion()
         antigravityParticleView.startMotion()
+        liquidGlassNavBar.enableDynamicBackground =
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && MotionUtils.isAnimationEnabled()
         startPulseIfEnabled()
         refreshStatusIndicators()
         refreshCurrentTab(animate = false)
@@ -295,6 +301,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        liquidGlassNavBar.enableDynamicBackground = false
         auroraBackgroundView.pauseMotion()
         antigravityParticleView.pauseMotion()
         statusDotPulse?.pause()
@@ -661,6 +668,13 @@ class MainActivity : AppCompatActivity() {
             )
             // 键盘出来时底栏会挡在按钮和键盘中间，暂时收起来；收起键盘就回来。
             liquidGlassNavBar.visibility = if (keyboardVisible) View.GONE else View.VISIBLE
+            updateConfigBottomPadding()
+            if (!keyboardVisible) {
+                liquidGlassNavBar.post {
+                    updateConfigBottomPadding()
+                    (tabConfigContainer as? ScrollView)?.scrollTo(0, 0)
+                }
+            }
         }
     }
 
@@ -772,13 +786,19 @@ class MainActivity : AppCompatActivity() {
                 lp.bottomMargin = baseBottomMargin + navInset
                 view.layoutParams = lp
             }
+            liquidGlassNavBar.post { updateConfigBottomPadding() }
             insets
         }
+        val layoutSyncListener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            updateConfigBottomPadding()
+        }
+        liquidGlassNavBar.addOnLayoutChangeListener(layoutSyncListener)
+        tabConfigContainer.addOnLayoutChangeListener(layoutSyncListener)
+
         liquidGlassNavBar.backdropSource = findViewById(R.id.liquidGlassBackdrop)
         val isNightMode = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
-        liquidGlassNavBar.overLight = !isNightMode
-        liquidGlassNavBar.selectedTintColor = getColor(R.color.aurora_accent)
+        liquidGlassNavBar.applyAppleStyle(isNightMode)
         liquidGlassNavBar.setTabs(
             listOf(
                 LiquidGlassTabBar.TabItem(
@@ -803,6 +823,46 @@ class MainActivity : AppCompatActivity() {
             if (!suppressTabSelectedCallback) {
                 Haptics.tick(this)
                 switchTab(index, animate = true)
+            }
+        }
+    }
+
+    private fun updateConfigBottomPadding() {
+        val density = resources.displayMetrics.density
+        val breathingGap = (12f * density).toInt()
+        val target = when {
+            lastKeyboardVisible -> breathingGap
+            liquidGlassNavBar.visibility == View.VISIBLE &&
+                liquidGlassNavBar.height > 0 &&
+                tabConfigContainer.height > 0 -> {
+                tabConfigContainer.getLocationInWindow(tabLoc)
+                liquidGlassNavBar.getLocationInWindow(navLoc)
+                val tabBottom = tabLoc[1] + tabConfigContainer.height
+                val navTop = navLoc[1]
+                val overlap = (tabBottom - navTop).coerceAtLeast(0)
+                overlap + breathingGap
+            }
+            else -> return
+        }
+        if (tabConfigContainer.paddingBottom != target) {
+            if (tabConfigContainer.isInLayout) {
+                tabConfigContainer.post {
+                    if (tabConfigContainer.paddingBottom != target) {
+                        tabConfigContainer.setPadding(
+                            tabConfigContainer.paddingLeft,
+                            tabConfigContainer.paddingTop,
+                            tabConfigContainer.paddingRight,
+                            target,
+                        )
+                    }
+                }
+            } else {
+                tabConfigContainer.setPadding(
+                    tabConfigContainer.paddingLeft,
+                    tabConfigContainer.paddingTop,
+                    tabConfigContainer.paddingRight,
+                    target,
+                )
             }
         }
     }
