@@ -2,9 +2,6 @@ package com.smsagent
 
 import android.Manifest
 import android.animation.ObjectAnimator
-import android.app.DownloadManager
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -31,18 +28,15 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.view.Gravity
 import android.view.inputmethod.EditorInfo
-import androidx.appcompat.app.AlertDialog
 import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.liquidglass.LiquidGlassTabBar
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import com.smsagent.data.SmsAgentDatabase
@@ -51,8 +45,10 @@ import com.smsagent.dispatcher.SmsDispatcher
 import com.smsagent.dispatcher.SmsSource
 import com.smsagent.keepalive.KeepAliveService
 import com.smsagent.sms.IncomingSms
+import com.smsagent.sms.SmsInboxHelper
 import com.smsagent.state.AgentStateStore
 import com.smsagent.ui.AuroraDialogs
+import com.smsagent.ui.AuroraSegmentedControl
 import com.smsagent.ui.Haptics
 import com.smsagent.state.EventLogStore
 import com.smsagent.state.LogCodes
@@ -63,15 +59,18 @@ import com.smsagent.ui.HourlyBarChartView
 import com.smsagent.ui.LogFormatter
 import com.smsagent.ui.MotionUtils
 import com.smsagent.ui.SparklineAreaView
+import com.smsagent.ui.SystemBarHelper
 import com.smsagent.ui.ThemePreferences
 import com.smsagent.ui.SelectableTextDialog
 import com.smsagent.update.UpdateCheckResult
 import com.smsagent.update.UpdateChecker
+import com.smsagent.update.UpdateDialogController
 import com.smsagent.update.UpdateInfo
 import com.smsagent.update.UpdateInstaller
 import com.smsagent.update.UpdatePreferences
 import com.smsagent.observer.SmsObserver
 import com.smsagent.util.BatteryOptimizationHelper
+import com.smsagent.util.ClipboardHelper
 import com.smsagent.util.MiuiPermissionHelper
 import com.smsagent.util.TimeFormatter
 import com.smsagent.worker.KeepAliveWorker
@@ -121,24 +120,19 @@ class MainActivity : AppCompatActivity() {
     private lateinit var lastForwardResultValue: TextView
     private var lastForwardRendered: String = ""
     private var forwardHapticsArmed: Boolean = false
-    private lateinit var themeSegmentSystem: TextView
-    private lateinit var themeSegmentLight: TextView
-    private lateinit var themeSegmentDark: TextView
+    private lateinit var themeSegmented: AuroraSegmentedControl
     private lateinit var retryFailedBar: View
     private lateinit var retryFailedText: TextView
     private lateinit var retryFailedButton: TextView
-    private lateinit var modeTemplateBtn: TextView
-    private lateinit var modeScriptBtn: TextView
+    private lateinit var forwardModeSegmented: AuroraSegmentedControl
     private lateinit var webhookTemplatePanel: View
     private lateinit var customScriptPanel: View
     private lateinit var scriptStatusBadge: TextView
     private lateinit var scriptPreviewCard: View
     private lateinit var scriptPreviewText: TextView
-    private lateinit var openScriptEditorButton: MaterialButton
-    private lateinit var sendScriptTestButton: MaterialButton
     private lateinit var barkApiInputLayout: TextInputLayout
     private lateinit var barkApiInput: TextInputEditText
-    private lateinit var saveBarkApiButton: MaterialButton
+    private lateinit var forwardPrimaryActionButton: MaterialButton
     private lateinit var sendTestForwardButton: MaterialButton
     private lateinit var openAppSettingsRow: View
     private lateinit var miuiQuickRow: View
@@ -146,9 +140,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var miuiQuickBadge: TextView
 
     // Tab 1: History
-    private lateinit var filterAllBtn: TextView
-    private lateinit var filterUnforwardedBtn: TextView
-    private lateinit var filterForwardedBtn: TextView
+    private lateinit var historyFilterSegmented: AuroraSegmentedControl
     private lateinit var smsSearchInput: EditText
     private lateinit var smsSearchClearBtn: TextView
     private lateinit var smsRecyclerView: RecyclerView
@@ -211,6 +203,11 @@ class MainActivity : AppCompatActivity() {
     private var heroDotPulse: ObjectAnimator? = null
     private var isCheckingUpdate: Boolean = false
     private var latestAvailableUpdate: UpdateInfo? = null
+    private val updateDownloadListener: (UpdateInstaller.DownloadState) -> Unit = { state ->
+        if (!isFinishing && !isDestroyed) {
+            renderUpdateDownloadState(state)
+        }
+    }
     private var tapDownX: Float = 0f
     private var tapDownY: Float = 0f
     private var tapDownMillis: Long = 0L
@@ -218,15 +215,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemePreferences.applySavedMode(this)
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.navigationBarColor = android.graphics.Color.TRANSPARENT
-        val isNightMode = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-            Configuration.UI_MODE_NIGHT_YES
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = !isNightMode
-            isAppearanceLightNavigationBars = !isNightMode
-        }
+        SystemBarHelper.applyEdgeToEdge(this)
         setContentView(R.layout.activity_main)
 
         bindViews()
@@ -292,6 +281,20 @@ class MainActivity : AppCompatActivity() {
             }
         }
         return super.dispatchTouchEvent(ev)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        UpdateInstaller.addListener(updateDownloadListener)
+        renderUpdateDownloadState(
+            latestAvailableUpdate?.let { UpdateInstaller.inspectState(this, it) }
+                ?: UpdateInstaller.currentActiveState(),
+        )
+    }
+
+    override fun onStop() {
+        UpdateInstaller.removeListener(updateDownloadListener)
+        super.onStop()
     }
 
     override fun onResume() {
@@ -372,24 +375,19 @@ class MainActivity : AppCompatActivity() {
         successRateValue = findViewById(R.id.successRateValue)
         lastForwardCard = findViewById(R.id.lastForwardCard)
         lastForwardResultValue = findViewById(R.id.lastForwardResultValue)
-        themeSegmentSystem = findViewById(R.id.themeSegmentSystem)
-        themeSegmentLight = findViewById(R.id.themeSegmentLight)
-        themeSegmentDark = findViewById(R.id.themeSegmentDark)
+        themeSegmented = findViewById(R.id.themeSegmented)
         retryFailedBar = findViewById(R.id.retryFailedBar)
         retryFailedText = findViewById(R.id.retryFailedText)
         retryFailedButton = findViewById(R.id.retryFailedButton)
-        modeTemplateBtn = findViewById(R.id.modeTemplateBtn)
-        modeScriptBtn = findViewById(R.id.modeScriptBtn)
+        forwardModeSegmented = findViewById(R.id.forwardModeSegmented)
         webhookTemplatePanel = findViewById(R.id.webhookTemplatePanel)
         customScriptPanel = findViewById(R.id.customScriptPanel)
         scriptStatusBadge = findViewById(R.id.scriptStatusBadge)
         scriptPreviewCard = findViewById(R.id.scriptPreviewCard)
         scriptPreviewText = findViewById(R.id.scriptPreviewText)
-        openScriptEditorButton = findViewById(R.id.openScriptEditorButton)
-        sendScriptTestButton = findViewById(R.id.sendScriptTestButton)
         barkApiInputLayout = findViewById(R.id.barkApiInputLayout)
         barkApiInput = findViewById(R.id.barkApiInput)
-        saveBarkApiButton = findViewById(R.id.saveBarkApiButton)
+        forwardPrimaryActionButton = findViewById(R.id.forwardPrimaryActionButton)
         sendTestForwardButton = findViewById(R.id.sendTestForwardButton)
         openAppSettingsRow = findViewById(R.id.openAppSettingsRow)
         miuiQuickRow = findViewById(R.id.miuiQuickRow)
@@ -397,9 +395,7 @@ class MainActivity : AppCompatActivity() {
         miuiQuickBadge = findViewById(R.id.miuiQuickBadge)
 
         // History
-        filterAllBtn = findViewById(R.id.filterAllBtn)
-        filterUnforwardedBtn = findViewById(R.id.filterUnforwardedBtn)
-        filterForwardedBtn = findViewById(R.id.filterForwardedBtn)
+        historyFilterSegmented = findViewById(R.id.historyFilterSegmented)
         smsSearchInput = findViewById(R.id.smsSearchInput)
         smsSearchClearBtn = findViewById(R.id.smsSearchClearBtn)
         smsRecyclerView = findViewById(R.id.smsRecyclerView)
@@ -480,15 +476,25 @@ class MainActivity : AppCompatActivity() {
             }
             override fun afterTextChanged(s: Editable?) = Unit
         })
-        saveBarkApiButton.setOnClickListener { saveBarkApiUrl() }
-        sendTestForwardButton.setOnClickListener { sendTestForward() }
-        sendScriptTestButton.setOnClickListener { sendTestForward() }
-        modeTemplateBtn.setOnClickListener { setForwardMode(useScript = false) }
-        modeScriptBtn.setOnClickListener { setForwardMode(useScript = true) }
-        openScriptEditorButton.setOnClickListener {
-            Haptics.tick(this)
-            openScriptEditor()
+        forwardModeSegmented.setItems(
+            labels = listOf(
+                getString(R.string.mode_webhook_template),
+                getString(R.string.mode_custom_script),
+            ),
+            selectedIndex = if (AgentStateStore.isCustomScriptEnabled(this)) 1 else 0,
+        )
+        forwardModeSegmented.onItemSelected = { index ->
+            setForwardMode(useScript = index == 1)
         }
+        forwardPrimaryActionButton.setOnClickListener {
+            if (AgentStateStore.isCustomScriptEnabled(this)) {
+                Haptics.tick(this)
+                openScriptEditor()
+            } else {
+                saveBarkApiUrl()
+            }
+        }
+        sendTestForwardButton.setOnClickListener { sendTestForward() }
         scriptPreviewCard.setOnClickListener {
             Haptics.tick(this)
             openScriptEditor()
@@ -513,10 +519,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
         MotionUtils.attachPressSpring(statusPill, pressedScale = 0.95f)
-        MotionUtils.attachPressSpring(saveBarkApiButton)
+        MotionUtils.attachPressSpring(forwardPrimaryActionButton)
         MotionUtils.attachPressSpring(sendTestForwardButton)
-        MotionUtils.attachPressSpring(openScriptEditorButton)
-        MotionUtils.attachPressSpring(sendScriptTestButton)
         MotionUtils.attachPressSpring(scriptPreviewCard, pressedScale = 0.985f)
         MotionUtils.attachPressSpring(retryFailedButton)
         MotionUtils.attachPressSpring(openAppSettingsRow, pressedScale = 0.988f)
@@ -570,7 +574,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun setForwardMode(useScript: Boolean) {
         if (AgentStateStore.isCustomScriptEnabled(this) == useScript) return
-        Haptics.tick(this)
         AgentStateStore.setCustomScriptEnabled(this, useScript)
         EventLogStore.append(
             this,
@@ -579,26 +582,20 @@ class MainActivity : AppCompatActivity() {
             if (useScript) "已切换为自定义脚本转发模式" else "已切换为 Webhook 模板转发模式",
         )
         renderConfigState()
+        val activePanel = if (useScript) customScriptPanel else webhookTemplatePanel
+        activePanel.animate().cancel()
+        activePanel.alpha = 0f
+        activePanel.animate().alpha(1f).setDuration(140L).start()
     }
 
     private fun refreshForwardModeUi() {
         val useScript = AgentStateStore.isCustomScriptEnabled(this)
         webhookTemplatePanel.visibility = if (useScript) View.GONE else View.VISIBLE
         customScriptPanel.visibility = if (useScript) View.VISIBLE else View.GONE
-
-        val segments = listOf(
-            modeTemplateBtn to !useScript,
-            modeScriptBtn to useScript,
+        forwardModeSegmented.setSelectedIndex(if (useScript) 1 else 0, notify = false)
+        forwardPrimaryActionButton.setText(
+            if (useScript) R.string.action_edit_script else R.string.save_remote_api,
         )
-        segments.forEach { (view, selected) ->
-            view.setBackgroundResource(
-                if (selected) R.drawable.segmented_active_bg else android.R.color.transparent,
-            )
-            view.setTextColor(
-                getColor(if (selected) R.color.aurora_accent else R.color.aurora_text_secondary),
-            )
-            view.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
-        }
 
         val script = AgentStateStore.getCustomScript(this).trim()
         if (script.isEmpty()) {
@@ -627,30 +624,21 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyThemeMode(mode: Int) {
         if (ThemePreferences.getThemeMode(this) == mode) return
-        Haptics.tick(this)
         ThemePreferences.setThemeMode(this, mode)
         ThemePreferences.applySavedMode(this)
         recreate()
     }
 
-    private fun refreshThemeSegments() {
-        val mode = ThemePreferences.getThemeMode(this)
-        val segments = listOf(
-            themeSegmentSystem to ThemePreferences.MODE_SYSTEM,
-            themeSegmentLight to ThemePreferences.MODE_LIGHT,
-            themeSegmentDark to ThemePreferences.MODE_DARK,
-        )
-        segments.forEach { (view, segmentMode) ->
-            val selected = mode == segmentMode
-            view.setBackgroundResource(
-                if (selected) R.drawable.segmented_active_bg else android.R.color.transparent,
-            )
-            view.setTextColor(
-                getColor(
-                    if (selected) R.color.aurora_accent else R.color.aurora_text_secondary,
-                ),
-            )
-        }
+    private fun themeModeToIndex(mode: Int): Int = when (mode) {
+        ThemePreferences.MODE_LIGHT -> 1
+        ThemePreferences.MODE_DARK -> 2
+        else -> 0
+    }
+
+    private fun indexToThemeMode(index: Int): Int = when (index) {
+        1 -> ThemePreferences.MODE_LIGHT
+        2 -> ThemePreferences.MODE_DARK
+        else -> ThemePreferences.MODE_SYSTEM
     }
 
     /**
@@ -725,12 +713,13 @@ class MainActivity : AppCompatActivity() {
         }
         smsRecyclerView.adapter = historyAdapter
 
-        filterAllBtn.setOnClickListener { Haptics.tick(this); setHistoryFilter(FILTER_ALL) }
-        filterUnforwardedBtn.setOnClickListener { Haptics.tick(this); setHistoryFilter(FILTER_UNFORWARDED) }
-        filterForwardedBtn.setOnClickListener { Haptics.tick(this); setHistoryFilter(FILTER_FORWARDED) }
-        MotionUtils.attachPressSpring(filterAllBtn)
-        MotionUtils.attachPressSpring(filterUnforwardedBtn)
-        MotionUtils.attachPressSpring(filterForwardedBtn)
+        historyFilterSegmented.setItems(
+            labels = listOf("全部", "未转发", "已转发"),
+            selectedIndex = currentFilter,
+        )
+        historyFilterSegmented.onItemSelected = { index ->
+            setHistoryFilter(index)
+        }
 
         smsSearchInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -898,21 +887,29 @@ class MainActivity : AppCompatActivity() {
         hapticsRow.setOnClickListener { hapticsSwitch.toggle() }
 
         // 外观：主题切换（跟随系统 / 浅色 / 深色），切完重建页面生效。
-        themeSegmentSystem.setOnClickListener { applyThemeMode(ThemePreferences.MODE_SYSTEM) }
-        themeSegmentLight.setOnClickListener { applyThemeMode(ThemePreferences.MODE_LIGHT) }
-        themeSegmentDark.setOnClickListener { applyThemeMode(ThemePreferences.MODE_DARK) }
-        refreshThemeSegments()
-        MotionUtils.attachPressSpring(themeSegmentSystem)
-        MotionUtils.attachPressSpring(themeSegmentLight)
-        MotionUtils.attachPressSpring(themeSegmentDark)
+        themeSegmented.setItems(
+            labels = listOf(
+                getString(R.string.theme_system),
+                getString(R.string.theme_light),
+                getString(R.string.theme_dark),
+            ),
+            selectedIndex = themeModeToIndex(ThemePreferences.getThemeMode(this)),
+        )
+        themeSegmented.onItemSelected = { index ->
+            applyThemeMode(indexToThemeMode(index))
+        }
 
         checkUpdateRow.setOnClickListener {
             Haptics.tick(this)
             val cached = latestAvailableUpdate
-            if (cached != null && !isCheckingUpdate) {
-                showUpdateDialog(cached, isManual = true)
-            } else {
-                performUpdateCheck(isManual = true)
+            val active = UpdateInstaller.currentActiveState()
+            when {
+                cached != null && !isCheckingUpdate ->
+                    showUpdateDialog(cached, isManual = true)
+                active is UpdateInstaller.DownloadState.Completed && active.apkFile.exists() ->
+                    UpdateInstaller.openInstaller(this, active.apkFile)
+                else ->
+                    performUpdateCheck(isManual = true)
             }
         }
         MotionUtils.attachPressSpring(checkUpdateRow, pressedScale = 0.988f)
@@ -1342,8 +1339,6 @@ class MainActivity : AppCompatActivity() {
         isSendingTest = true
         sendTestForwardButton.isEnabled = false
         sendTestForwardButton.text = "发送中…"
-        sendScriptTestButton.isEnabled = false
-        sendScriptTestButton.text = "发送中…"
 
         val testSms = IncomingSms.fromRaw(
             sender = "SMS-SENDER",
@@ -1356,8 +1351,6 @@ class MainActivity : AppCompatActivity() {
                 isSendingTest = false
                 sendTestForwardButton.isEnabled = true
                 sendTestForwardButton.text = "发送测试转发"
-                sendScriptTestButton.isEnabled = true
-                sendScriptTestButton.text = "发送测试转发"
                 renderConfigState()
                 loadForwardAnalytics(animateCharts = true)
                 val resultText = AgentStateStore.getLastForwardResult(this)
@@ -1425,9 +1418,7 @@ class MainActivity : AppCompatActivity() {
             when (result) {
                 is UpdateCheckResult.UpdateAvailable -> {
                     latestAvailableUpdate = result.info
-                    updateStatusBadge.text =
-                        getString(R.string.update_status_available, result.info.tagName)
-                    updateStatusBadge.setTextColor(getColor(R.color.aurora_accent))
+                    renderUpdateDownloadState(UpdateInstaller.inspectState(this, result.info))
                     EventLogStore.append(
                         this,
                         "更新",
@@ -1466,130 +1457,55 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showUpdateDialog(info: UpdateInfo, isManual: Boolean) {
-        if (isFinishing || isDestroyed) return
-
-        val metaParts = buildList {
-            add("v${UpdateChecker.getCurrentVersionName(this@MainActivity)} → ${info.tagName}")
-            info.formattedDate()?.let { add(it) }
-            info.formattedApkSize()?.let { add(it) }
-        }
-
-        val dialogView = layoutInflater.inflate(R.layout.dialog_update, null)
-        val titleView = dialogView.findViewById<TextView>(R.id.updateDialogTitle)
-        val metaView = dialogView.findViewById<TextView>(R.id.updateDialogMeta)
-        val changelogView = dialogView.findViewById<TextView>(R.id.updateDialogChangelog)
-        val progressContainer = dialogView.findViewById<View>(R.id.updateProgressContainer)
-        val progressBar = dialogView.findViewById<LinearProgressIndicator>(R.id.updateProgressBar)
-        val progressText = dialogView.findViewById<TextView>(R.id.updateProgressText)
-
-        titleView.text = getString(R.string.update_dialog_title, info.tagName)
-        metaView.text = metaParts.joinToString(" · ")
-        changelogView.text = info.changelog.ifBlank { "无更新说明" }
-
-        val handler = Handler(Looper.getMainLooper())
-        var pollRunnable: Runnable? = null
-
-        val builder = AuroraDialogs.builder(this)
-            .setView(dialogView)
-            .setPositiveButton(
-                if (info.apkDownloadUrl != null) {
-                    R.string.update_dialog_download
+    private fun renderUpdateDownloadState(state: UpdateInstaller.DownloadState) {
+        if (!::updateStatusBadge.isInitialized || isCheckingUpdate) return
+        when (state) {
+            is UpdateInstaller.DownloadState.Downloading -> {
+                val pct = if (state.totalBytes > 0L) {
+                    ((state.downloadedBytes * 100L) / state.totalBytes).toInt().coerceIn(0, 100)
                 } else {
-                    R.string.update_dialog_open_release
-                },
-            ) { _, _ -> }
-            .setNegativeButton(R.string.update_dialog_later) { _, _ ->
-                Haptics.tick(this)
+                    0
+                }
+                updateStatusBadge.text = getString(R.string.update_status_downloading, pct)
+                updateStatusBadge.setTextColor(getColor(R.color.aurora_accent))
             }
-
-        if (isManual && info.apkDownloadUrl != null) {
-            builder.setNeutralButton(R.string.update_dialog_open_release) { _, _ ->
-                Haptics.tick(this)
-                openUrl(info.htmlUrl)
+            is UpdateInstaller.DownloadState.Paused -> {
+                val pct = if (state.totalBytes > 0L) {
+                    ((state.downloadedBytes * 100L) / state.totalBytes).toInt().coerceIn(0, 100)
+                } else {
+                    0
+                }
+                updateStatusBadge.text = getString(R.string.update_status_paused, pct)
+                updateStatusBadge.setTextColor(getColor(R.color.aurora_amber))
             }
-        } else if (!isManual) {
-            builder.setNeutralButton(R.string.update_dialog_skip) { _, _ ->
-                Haptics.tick(this)
-                UpdatePreferences.skipTag(this, info.tagName)
+            is UpdateInstaller.DownloadState.Verifying -> {
+                updateStatusBadge.text = getString(R.string.update_dialog_verifying)
+                updateStatusBadge.setTextColor(getColor(R.color.aurora_accent))
             }
-        }
-
-        val dialog = builder.show()
-        AuroraDialogs.style(dialog, this)
-        // 默认点确定就关弹框；这里要留着弹框走进度条，所以接管确定按钮的点击。
-        val downloadButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-        downloadButton?.setOnClickListener {
-            Haptics.tick(this)
-            val apkUrl = info.apkDownloadUrl
-            if (apkUrl == null) {
-                openUrl(info.htmlUrl)
-                dialog.dismiss()
-                return@setOnClickListener
+            is UpdateInstaller.DownloadState.Completed -> {
+                updateStatusBadge.text = getString(R.string.update_status_ready_install, state.tagName)
+                updateStatusBadge.setTextColor(getColor(R.color.aurora_emerald))
             }
-            downloadButton.isEnabled = false
-            progressContainer.visibility = View.VISIBLE
-            progressBar.progress = 0
-            progressText.text = getString(R.string.update_download_progress, 0)
-            // 应用内下载，完成后直接弹出安装（同签名升级，配置和数据保留）。
-            val downloadId = UpdateInstaller.downloadAndInstall(
-                this,
-                apkUrl,
-                "SMS-SENDER-${info.tagName}.apk",
-            )
-            pollRunnable = object : Runnable {
-                override fun run() {
-                    val progress = UpdateInstaller.queryProgress(this@MainActivity, downloadId)
-                    if (progress == null) {
-                        Haptics.error(this@MainActivity)
-                        progressText.text = getString(R.string.update_download_failed)
-                        downloadButton.isEnabled = true
-                        return
-                    }
-                    val (downloaded, total, status) = progress
-                    when (status) {
-                        DownloadManager.STATUS_SUCCESSFUL -> {
-                            Haptics.success(this@MainActivity)
-                            // 下载完成：直接在这里弹出安装界面（前台 Activity 调起，
-                            // 不受后台启动限制）。接收器那边会查标记，不会重复弹。
-                            if (!UpdateInstaller.isInstallFired(downloadId)) {
-                                val apkFile = UpdateInstaller.apkFile(
-                                    this@MainActivity,
-                                    "SMS-SENDER-${info.tagName}.apk",
-                                )
-                                if (UpdateInstaller.openInstaller(this@MainActivity, apkFile)) {
-                                    UpdateInstaller.markInstallFired(downloadId)
-                                }
-                            }
-                            dialog.dismiss()
-                        }
-                        DownloadManager.STATUS_FAILED -> {
-                            Haptics.error(this@MainActivity)
-                            progressText.text = getString(R.string.update_download_failed)
-                            downloadButton.isEnabled = true
-                            Toast.makeText(
-                                this@MainActivity,
-                                R.string.update_download_failed,
-                                Toast.LENGTH_SHORT,
-                            ).show()
-                        }
-                        else -> {
-                            if (total > 0) {
-                                val pct = ((downloaded * 100) / total).toInt().coerceIn(0, 100)
-                                progressBar.setProgressCompat(pct, true)
-                                progressText.text =
-                                    getString(R.string.update_download_progress, pct)
-                            }
-                            handler.postDelayed(this, 500)
-                        }
-                    }
+            is UpdateInstaller.DownloadState.Failed,
+            UpdateInstaller.DownloadState.Idle,
+            -> {
+                val available = latestAvailableUpdate
+                if (available != null) {
+                    updateStatusBadge.text =
+                        getString(R.string.update_status_available, available.tagName)
+                    updateStatusBadge.setTextColor(getColor(R.color.aurora_accent))
                 }
             }
-            handler.postDelayed(pollRunnable!!, 300)
         }
-        dialog.setOnDismissListener {
-            pollRunnable?.let { handler.removeCallbacks(it) }
-        }
+    }
+
+    private fun showUpdateDialog(info: UpdateInfo, isManual: Boolean) {
+        UpdateDialogController.show(
+            activity = this,
+            info = info,
+            isManual = isManual,
+            onOpenUrl = { url -> openUrl(url) },
+        )
     }
 
     private fun openUrl(url: String) {
@@ -1656,7 +1572,7 @@ class MainActivity : AppCompatActivity() {
 
         barkApiInputLayout.error = null
         AgentStateStore.saveRemoteApiTemplate(this, value)
-        seedLastObservedSmsIdOnConfigSaved()
+        SmsInboxHelper.syncLatestObservedSmsIdAsync(this, onlyIfUnset = false)
 
         Haptics.success(this)
         EventLogStore.append(
@@ -1667,32 +1583,6 @@ class MainActivity : AppCompatActivity() {
         )
         Toast.makeText(this, R.string.remote_api_saved, Toast.LENGTH_SHORT).show()
         renderConfigState()
-    }
-
-    private fun seedLastObservedSmsIdOnConfigSaved() {
-        if (checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) {
-            thread {
-                try {
-                    val uri = Uri.parse("content://sms/inbox")
-                    val projection = arrayOf("_id")
-                    contentResolver.query(uri, projection, null, null, "date DESC")?.use { cursor ->
-                        if (cursor.moveToFirst()) {
-                            val idCol = cursor.getColumnIndexOrThrow("_id")
-                            val latestId = cursor.getLong(idCol)
-                            AgentStateStore.saveLastObservedSmsId(this, latestId)
-                            EventLogStore.append(
-                                this,
-                                "配置",
-                                LogCodes.CFG_POINTER_SYNCED,
-                                "已同步当前最新短信位置，后续只转发新收到的短信",
-                            )
-                        }
-                    }
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-            }
-        }
     }
 
     private fun openAppSettings() {
@@ -1715,22 +1605,7 @@ class MainActivity : AppCompatActivity() {
     // === SMS History & Filter ===
     private fun setHistoryFilter(filter: Int) {
         currentFilter = filter
-        val buttons = listOf(
-            FILTER_ALL to filterAllBtn,
-            FILTER_UNFORWARDED to filterUnforwardedBtn,
-            FILTER_FORWARDED to filterForwardedBtn,
-        )
-        buttons.forEach { (id, view) ->
-            if (id == filter) {
-                view.setBackgroundResource(R.drawable.segmented_active_bg)
-                view.setTextColor(getColor(R.color.aurora_accent))
-                view.setTypeface(null, android.graphics.Typeface.BOLD)
-            } else {
-                view.background = null
-                view.setTextColor(getColor(R.color.aurora_text_secondary))
-                view.setTypeface(null, android.graphics.Typeface.NORMAL)
-            }
-        }
+        historyFilterSegmented.setSelectedIndex(filter, notify = false)
         applyHistoryFilter()
     }
 
@@ -1739,9 +1614,9 @@ class MainActivity : AppCompatActivity() {
         val forwardedCount = allSmsItems.count { it.isForwarded }
         val unforwardedCount = allSmsItems.count { !it.isForwarded && !it.isIgnored }
 
-        filterAllBtn.text = if (totalCount > 0) "全部 ($totalCount)" else "全部"
-        filterUnforwardedBtn.text = if (totalCount > 0) "未转发 ($unforwardedCount)" else "未转发"
-        filterForwardedBtn.text = if (totalCount > 0) "已转发 ($forwardedCount)" else "已转发"
+        historyFilterSegmented.setItemLabel(0, if (totalCount > 0) "全部 ($totalCount)" else "全部")
+        historyFilterSegmented.setItemLabel(1, if (totalCount > 0) "未转发 ($unforwardedCount)" else "未转发")
+        historyFilterSegmented.setItemLabel(2, if (totalCount > 0) "已转发 ($forwardedCount)" else "已转发")
 
         val baseList = when (currentFilter) {
             FILTER_UNFORWARDED -> allSmsItems.filter { !it.isForwarded && !it.isIgnored }
@@ -2070,9 +1945,12 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, R.string.console_empty, Toast.LENGTH_SHORT).show()
             return
         }
-        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.console_title), text))
-        Toast.makeText(this, R.string.console_copied, Toast.LENGTH_SHORT).show()
+        ClipboardHelper.copy(
+            context = this,
+            label = getString(R.string.console_title),
+            text = text,
+            toastMessage = getString(R.string.console_copied),
+        )
     }
 
     private fun clearConsole() {

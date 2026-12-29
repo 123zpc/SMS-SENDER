@@ -1,13 +1,11 @@
 package com.smsagent.ui
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.TextView
-import android.widget.Toast
 import com.smsagent.R
+import com.smsagent.util.ClipboardHelper
 
 /**
  * 可选中文字的通用弹框：标题 + 副标题 + 正文（正文长按可选其中一段复制）。
@@ -34,11 +32,12 @@ object SelectableTextDialog {
                 d.dismiss()
             }
             .setNeutralButton(R.string.console_copy) { _, _ ->
-                Haptics.tick(context)
-                val clipboard =
-                    context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                clipboard?.setPrimaryClip(ClipData.newPlainText("text", body))
-                Toast.makeText(context, R.string.sms_copied, Toast.LENGTH_SHORT).show()
+                ClipboardHelper.copy(
+                    context = context,
+                    label = "text",
+                    text = body,
+                    toastMessage = context.getString(R.string.sms_copied),
+                )
             }
             .show()
         AuroraDialogs.style(dialog, context)

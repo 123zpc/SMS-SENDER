@@ -44,7 +44,8 @@ Android 短信自动转发应用。收到短信后可通过 Webhook URL 模板�
      | `{time}` | 接收时间（yyyy-MM-dd HH:mm:ss） | 2026-07-12 21:05:00 |
      | `{body}` | 短信正文 | 【中国移动】您的账单已生成，请登录查询。 |
 
-   - **自定义脚本（JavaScript）**：应用不再内置验证码解析逻辑。切换到「自定义脚本」并进入编辑器后，可编写 `onSms(sms, ctx)` 函数，自行用正则提取内容、按条件忽略短信（`return { skip: true, reason: "..." }`），或通过 `http.get` / `http.post` / `http.put` / `http.delete` / `http.postForm` / `http.request` 调用任意 Webhook API。编辑器内置 `sms`、`config`、`http`、`utils`（URL 编码、Base64、HMAC-SHA256、SHA-256、MD5）与 `log` 调试输出，提供 Bark / 飞书 / 钉钉 / 企业微信 / Telegram / 正则提取模板，支持「模拟运行」与「真实测试」。
+   - **自定义脚本（JavaScript）**：应用不再内置验证码解析逻辑。切换到「自定义脚本」并进入编辑器后，可编写 `onSms(sms, ctx)` 函数，自行用正则提取内容、按条件忽略短信（`return { skip: true, reason: "..." }`），或通过 `http.get` / `http.post` / `http.put` / `http.delete` / `http.postForm` / `http.request` 调用任意 Webhook API。编辑器内置 `sms`、`webhook`、`config`、`http`、`utils`（URL 编码、Base64、HMAC-SHA256、SHA-256、MD5）与 `log` 调试输出，提供卡片化模板预览与分段式开发文档，支持「模拟运行」与「真实测试」。
+   - **两种模式的优先级与共用方式**：同时保存了 Webhook 模板和自定义脚本时，系统采用**二选一互斥**策略，以配置页当前选中的模式为准（不会重复发送两次）。若想先用脚本过滤/提取内容，再复用「Webhook 模板」页保存的推送地址，请保持选中「自定义脚本」模式，并在脚本内调用 `webhook.send(overrides?)` 或 `webhook.render(overrides?)`（支持覆盖 `title`、`sender`、`body`、`time`，`send` 还支持附加 `headers` 与 `timeoutMs`）。
 
 2. **短信权限**：授予接收和读取短信权限，并按提示关闭电池优化，否则后台可能收不到短信。
 

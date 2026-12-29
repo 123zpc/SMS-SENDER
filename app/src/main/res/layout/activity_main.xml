@@ -476,318 +476,192 @@
                         android:paddingVertical="12dp">
 
                         <!-- Mode Switcher: Webhook Template vs Custom Script -->
-                        <LinearLayout
+                        <com.smsagent.ui.AuroraSegmentedControl
+                            android:id="@+id/forwardModeSegmented"
                             android:layout_width="match_parent"
-                            android:layout_height="36dp"
+                            android:layout_height="38dp"
                             android:layout_marginBottom="12dp"
-                            android:background="@drawable/segmented_track_bg"
-                            android:orientation="horizontal"
-                            android:padding="3dp">
+                            app:auroraSegmentTextSize="12sp"
+                            app:auroraSurfaceStyle="cardWell" />
 
-                            <TextView
-                                android:id="@+id/modeTemplateBtn"
-                                android:layout_width="0dp"
-                                android:layout_height="match_parent"
-                                android:layout_weight="1"
-                                android:background="@drawable/segmented_active_bg"
-                                android:clickable="true"
-                                android:focusable="true"
-                                android:foreground="@drawable/rounded_ripple_small"
-                                android:gravity="center"
-                                android:text="@string/mode_webhook_template"
-                                android:textColor="@color/aurora_accent"
-                                android:textSize="12sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:id="@+id/modeScriptBtn"
-                                android:layout_width="0dp"
-                                android:layout_height="match_parent"
-                                android:layout_weight="1"
-                                android:clickable="true"
-                                android:focusable="true"
-                                android:foreground="@drawable/rounded_ripple_small"
-                                android:gravity="center"
-                                android:text="@string/mode_custom_script"
-                                android:textColor="@color/aurora_text_secondary"
-                                android:textSize="12sp" />
-                        </LinearLayout>
-
-                        <!-- Webhook Template Mode Panel -->
-                        <LinearLayout
-                            android:id="@+id/webhookTemplatePanel"
+                        <!-- Fixed-height stacked mode panels so toggling never shifts page height -->
+                        <FrameLayout
+                            android:id="@+id/forwardModeBodyStack"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:orientation="vertical">
+                            android:measureAllChildren="true">
 
-                            <com.google.android.material.textfield.TextInputLayout
-                                android:id="@+id/barkApiInputLayout"
-                                style="@style/Widget.Material3.TextInputLayout.FilledBox"
+                            <!-- Webhook Template Mode Panel -->
+                            <LinearLayout
+                                android:id="@+id/webhookTemplatePanel"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:hint="@string/remote_api_label"
-                                app:boxBackgroundColor="@color/ios_bg_input"
-                                app:boxCornerRadiusBottomEnd="14dp"
-                                app:boxCornerRadiusBottomStart="14dp"
-                                app:boxCornerRadiusTopEnd="14dp"
-                                app:boxCornerRadiusTopStart="14dp"
-                                app:boxStrokeColor="@color/aurora_accent"
-                                app:boxStrokeWidth="0dp"
-                                app:boxStrokeWidthFocused="1.2dp"
-                                app:endIconMode="clear_text"
-                                app:helperText="@string/remote_api_helper">
+                                android:orientation="vertical">
 
-                                <com.google.android.material.textfield.TextInputEditText
-                                    android:id="@+id/barkApiInput"
+                                <com.google.android.material.textfield.TextInputLayout
+                                    android:id="@+id/barkApiInputLayout"
+                                    style="@style/Widget.Material3.TextInputLayout.FilledBox"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:fontFamily="sans-serif"
-                                    android:inputType="textUri|textNoSuggestions"
-                                    android:lineSpacingExtra="2dp"
-                                    android:maxLines="2"
-                                    android:textColor="@color/aurora_text_primary"
-                                    android:textSize="13.5sp" />
-                            </com.google.android.material.textfield.TextInputLayout>
+                                    android:hint="@string/remote_api_label"
+                                    app:boxBackgroundColor="@color/aurora_input_well"
+                                    app:boxCornerRadiusBottomEnd="14dp"
+                                    app:boxCornerRadiusBottomStart="14dp"
+                                    app:boxCornerRadiusTopEnd="14dp"
+                                    app:boxCornerRadiusTopStart="14dp"
+                                    app:boxStrokeColor="@color/aurora_accent"
+                                    app:boxStrokeWidth="0dp"
+                                    app:boxStrokeWidthFocused="1.2dp"
+                                    app:endIconMode="clear_text"
+                                    app:helperText="@string/remote_api_helper">
 
-                            <HorizontalScrollView
+                                    <com.google.android.material.textfield.TextInputEditText
+                                        android:id="@+id/barkApiInput"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:fontFamily="sans-serif"
+                                        android:inputType="textUri|textNoSuggestions"
+                                        android:lineSpacingExtra="2dp"
+                                        android:maxLines="2"
+                                        android:textColor="@color/aurora_text_primary"
+                                        android:textSize="13.5sp" />
+                                </com.google.android.material.textfield.TextInputLayout>
+
+                                <HorizontalScrollView
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="10dp"
+                                    android:scrollbars="none">
+
+                                    <LinearLayout
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:orientation="horizontal">
+
+                                        <TextView
+                                            android:id="@+id/chipTitle"
+                                            style="@style/AuroraCodeChip"
+                                            android:layout_marginEnd="6dp"
+                                            android:text="{title}" />
+
+                                        <TextView
+                                            android:id="@+id/chipSender"
+                                            style="@style/AuroraCodeChip"
+                                            android:layout_marginEnd="6dp"
+                                            android:text="{sender}" />
+
+                                        <TextView
+                                            android:id="@+id/chipBody"
+                                            style="@style/AuroraCodeChip"
+                                            android:layout_marginEnd="6dp"
+                                            android:text="{body}" />
+
+                                        <TextView
+                                            android:id="@+id/chipTime"
+                                            style="@style/AuroraCodeChip"
+                                            android:text="{time}" />
+                                    </LinearLayout>
+                                </HorizontalScrollView>
+                            </LinearLayout>
+
+                            <!-- Custom Script Mode Panel -->
+                            <LinearLayout
+                                android:id="@+id/customScriptPanel"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="10dp"
-                                android:scrollbars="none">
+                                android:orientation="vertical"
+                                android:visibility="gone">
 
                                 <LinearLayout
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:orientation="horizontal">
-
-                                    <TextView
-                                        android:id="@+id/chipTitle"
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:layout_marginEnd="6dp"
-                                        android:background="@drawable/pill_glacier"
-                                        android:fontFamily="monospace"
-                                        android:foreground="@drawable/rounded_ripple_stadium"
-                                        android:paddingHorizontal="10dp"
-                                        android:paddingVertical="5dp"
-                                        android:text="{title}"
-                                        android:textColor="@color/aurora_accent_dark"
-                                        android:textSize="11.5sp"
-                                        android:textStyle="bold" />
-
-                                    <TextView
-                                        android:id="@+id/chipSender"
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:layout_marginEnd="6dp"
-                                        android:background="@drawable/pill_glacier"
-                                        android:fontFamily="monospace"
-                                        android:foreground="@drawable/rounded_ripple_stadium"
-                                        android:paddingHorizontal="10dp"
-                                        android:paddingVertical="5dp"
-                                        android:text="{sender}"
-                                        android:textColor="@color/aurora_accent_dark"
-                                        android:textSize="11.5sp"
-                                        android:textStyle="bold" />
-
-                                    <TextView
-                                        android:id="@+id/chipBody"
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:layout_marginEnd="6dp"
-                                        android:background="@drawable/pill_glacier"
-                                        android:fontFamily="monospace"
-                                        android:foreground="@drawable/rounded_ripple_stadium"
-                                        android:paddingHorizontal="10dp"
-                                        android:paddingVertical="5dp"
-                                        android:text="{body}"
-                                        android:textColor="@color/aurora_accent_dark"
-                                        android:textSize="11.5sp"
-                                        android:textStyle="bold" />
-
-                                    <TextView
-                                        android:id="@+id/chipTime"
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:background="@drawable/pill_glacier"
-                                        android:fontFamily="monospace"
-                                        android:foreground="@drawable/rounded_ripple_stadium"
-                                        android:paddingHorizontal="10dp"
-                                        android:paddingVertical="5dp"
-                                        android:text="{time}"
-                                        android:textColor="@color/aurora_accent_dark"
-                                        android:textSize="11.5sp"
-                                        android:textStyle="bold" />
-                                </LinearLayout>
-                            </HorizontalScrollView>
-
-                            <LinearLayout
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="12dp"
-                                android:orientation="horizontal">
-
-                                <com.google.android.material.button.MaterialButton
-                                    android:id="@+id/saveBarkApiButton"
-                                    style="@style/Widget.Material3.Button"
-                                    android:layout_width="0dp"
-                                    android:layout_height="42dp"
-                                    android:layout_marginEnd="10dp"
-                                    android:layout_weight="1.1"
-                                    android:background="@drawable/pill_white_primary"
-                                    android:foreground="@drawable/rounded_ripple_stadium"
-                                    android:insetTop="0dp"
-                                    android:insetBottom="0dp"
-                                    android:stateListAnimator="@null"
-                                    android:text="@string/save_remote_api"
-                                    android:textColor="@color/aurora_cta_text"
-                                    android:textSize="13.5sp"
-                                    android:textStyle="bold"
-                                    app:backgroundTint="@null"
-                                    app:cornerRadius="999dp"
-                                    app:elevation="0dp"
-                                    app:rippleColor="@android:color/transparent" />
-
-                                <com.google.android.material.button.MaterialButton
-                                    android:id="@+id/sendTestForwardButton"
-                                    style="@style/Widget.Material3.Button"
-                                    android:layout_width="0dp"
-                                    android:layout_height="42dp"
-                                    android:layout_weight="1"
-                                    android:background="@drawable/pill_secondary_soft"
-                                    android:foreground="@drawable/rounded_ripple_stadium"
-                                    android:insetTop="0dp"
-                                    android:insetBottom="0dp"
-                                    android:stateListAnimator="@null"
-                                    android:text="发送测试转发"
-                                    android:textColor="@color/aurora_accent_dark"
-                                    android:textSize="13.5sp"
-                                    android:textStyle="bold"
-                                    app:backgroundTint="@null"
-                                    app:cornerRadius="999dp"
-                                    app:elevation="0dp"
-                                    app:rippleColor="@android:color/transparent" />
-                            </LinearLayout>
-                        </LinearLayout>
-
-                        <!-- Custom Script Mode Panel -->
-                        <LinearLayout
-                            android:id="@+id/customScriptPanel"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="vertical"
-                            android:visibility="gone">
-
-                            <LinearLayout
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:gravity="center_vertical"
-                                android:orientation="horizontal"
-                                android:paddingBottom="8dp">
-
-                                <TextView
-                                    style="@style/AuroraRowTitle"
-                                    android:layout_width="0dp"
-                                    android:layout_height="wrap_content"
-                                    android:layout_weight="1"
-                                    android:text="JavaScript 脚本引擎"
-                                    android:textSize="13.5sp"
-                                    android:textStyle="bold" />
-
-                                <TextView
-                                    android:id="@+id/scriptStatusBadge"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:background="@drawable/status_pill_warn"
-                                    android:paddingHorizontal="8dp"
-                                    android:paddingVertical="3dp"
-                                    android:text="未编写"
-                                    android:textColor="@color/aurora_amber"
-                                    android:textSize="11sp"
-                                    android:textStyle="bold" />
-                            </LinearLayout>
-
-                            <LinearLayout
-                                android:id="@+id/scriptPreviewCard"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:background="@drawable/aurora_dialog_box_bg"
-                                android:clickable="true"
-                                android:focusable="true"
-                                android:foreground="@drawable/rounded_ripple"
-                                android:orientation="vertical"
-                                android:paddingHorizontal="12dp"
-                                android:paddingVertical="10dp">
-
-                                <TextView
-                                    android:id="@+id/scriptPreviewText"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:ellipsize="end"
-                                    android:fontFamily="monospace"
-                                    android:lineSpacingExtra="2.5dp"
-                                    android:maxLines="3"
-                                    android:minLines="3"
-                                    android:text="@string/script_empty_preview"
-                                    android:textColor="@color/aurora_text_secondary"
+                                    android:gravity="center_vertical"
+                                    android:orientation="horizontal"
+                                    android:paddingBottom="8dp">
+
+                                    <TextView
+                                        style="@style/AuroraRowTitle"
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:text="JavaScript 脚本引擎"
+                                        android:textSize="13.5sp"
+                                        android:textStyle="bold" />
+
+                                    <TextView
+                                        android:id="@+id/scriptStatusBadge"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:background="@drawable/status_pill_warn"
+                                        android:paddingHorizontal="8dp"
+                                        android:paddingVertical="3dp"
+                                        android:text="未编写"
+                                        android:textColor="@color/aurora_amber"
+                                        android:textSize="11sp"
+                                        android:textStyle="bold" />
+                                </LinearLayout>
+
+                                <LinearLayout
+                                    android:id="@+id/scriptPreviewCard"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:background="@drawable/aurora_input_well_bg"
+                                    android:clickable="true"
+                                    android:focusable="true"
+                                    android:foreground="@drawable/rounded_ripple"
+                                    android:orientation="vertical"
+                                    android:paddingHorizontal="12dp"
+                                    android:paddingVertical="10dp">
+
+                                    <TextView
+                                        android:id="@+id/scriptPreviewText"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:ellipsize="end"
+                                        android:fontFamily="monospace"
+                                        android:lineSpacingExtra="2.5dp"
+                                        android:maxLines="3"
+                                        android:minLines="3"
+                                        android:text="@string/script_empty_preview"
+                                        android:textColor="@color/aurora_text_secondary"
+                                        android:textSize="11.5sp" />
+                                </LinearLayout>
+
+                                <TextView
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="8dp"
+                                    android:text="当前以脚本为准；脚本内可调用 webhook.send() 复用模板页地址"
+                                    android:textColor="@color/aurora_text_tertiary"
                                     android:textSize="11.5sp" />
                             </LinearLayout>
+                        </FrameLayout>
 
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="8dp"
-                                android:text="支持自定义提取短信内容、过滤忽略与调用任意 Webhook API"
-                                android:textColor="@color/aurora_text_tertiary"
-                                android:textSize="11.5sp" />
+                        <!-- Shared Action Row -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:orientation="horizontal">
 
-                            <LinearLayout
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="12dp"
-                                android:orientation="horizontal">
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/forwardPrimaryActionButton"
+                                style="@style/AuroraPrimaryButton"
+                                android:layout_width="0dp"
+                                android:layout_height="42dp"
+                                android:layout_marginEnd="10dp"
+                                android:layout_weight="1.1"
+                                android:text="@string/save_remote_api"
+                                android:textSize="13.5sp" />
 
-                                <com.google.android.material.button.MaterialButton
-                                    android:id="@+id/openScriptEditorButton"
-                                    style="@style/Widget.Material3.Button"
-                                    android:layout_width="0dp"
-                                    android:layout_height="42dp"
-                                    android:layout_marginEnd="10dp"
-                                    android:layout_weight="1.1"
-                                    android:background="@drawable/pill_white_primary"
-                                    android:foreground="@drawable/rounded_ripple_stadium"
-                                    android:insetTop="0dp"
-                                    android:insetBottom="0dp"
-                                    android:stateListAnimator="@null"
-                                    android:text="编辑脚本"
-                                    android:textColor="@color/aurora_cta_text"
-                                    android:textSize="13.5sp"
-                                    android:textStyle="bold"
-                                    app:backgroundTint="@null"
-                                    app:cornerRadius="999dp"
-                                    app:elevation="0dp"
-                                    app:rippleColor="@android:color/transparent" />
-
-                                <com.google.android.material.button.MaterialButton
-                                    android:id="@+id/sendScriptTestButton"
-                                    style="@style/Widget.Material3.Button"
-                                    android:layout_width="0dp"
-                                    android:layout_height="42dp"
-                                    android:layout_weight="1"
-                                    android:background="@drawable/pill_secondary_soft"
-                                    android:foreground="@drawable/rounded_ripple_stadium"
-                                    android:insetTop="0dp"
-                                    android:insetBottom="0dp"
-                                    android:stateListAnimator="@null"
-                                    android:text="发送测试转发"
-                                    android:textColor="@color/aurora_accent_dark"
-                                    android:textSize="13.5sp"
-                                    android:textStyle="bold"
-                                    app:backgroundTint="@null"
-                                    app:cornerRadius="999dp"
-                                    app:elevation="0dp"
-                                    app:rippleColor="@android:color/transparent" />
-                            </LinearLayout>
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/sendTestForwardButton"
+                                style="@style/AuroraSecondaryButton"
+                                android:layout_width="0dp"
+                                android:layout_height="42dp"
+                                android:layout_weight="1"
+                                android:text="发送测试转发"
+                                android:textSize="13.5sp" />
                         </LinearLayout>
                     </LinearLayout>
 
@@ -907,62 +781,34 @@
                     android:orientation="vertical">
 
                     <!-- Segmented Filter Switcher -->
-                    <LinearLayout
+                    <com.smsagent.ui.AuroraSegmentedControl
+                        android:id="@+id/historyFilterSegmented"
                         android:layout_width="match_parent"
                         android:layout_height="40dp"
                         android:layout_marginHorizontal="16dp"
                         android:layout_marginTop="2dp"
                         android:layout_marginBottom="8dp"
-                        android:background="@drawable/segmented_track_bg"
-                        android:orientation="horizontal"
-                        android:padding="3dp">
-
-                        <TextView
-                            android:id="@+id/filterAllBtn"
-                            android:foreground="@drawable/rounded_ripple_small"
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_weight="1"
-                            android:background="@drawable/segmented_active_bg"
-                            android:gravity="center"
-                            android:text="全部"
-                            android:textColor="@color/aurora_accent"
-                            android:textSize="12.5sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/filterUnforwardedBtn"
-                            android:foreground="@drawable/rounded_ripple_small"
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_weight="1"
-                            android:gravity="center"
-                            android:text="未转发"
-                            android:textColor="@color/aurora_text_secondary"
-                            android:textSize="12.5sp" />
-
-                        <TextView
-                            android:id="@+id/filterForwardedBtn"
-                            android:foreground="@drawable/rounded_ripple_small"
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_weight="1"
-                            android:gravity="center"
-                            android:text="已转发"
-                            android:textColor="@color/aurora_text_secondary"
-                            android:textSize="12.5sp" />
-                    </LinearLayout>
+                        app:auroraSegmentTextSize="12.5sp"
+                        app:auroraSurfaceStyle="canvasBar" />
 
                     <!-- Compact SMS Search Bar -->
                     <LinearLayout
                         android:layout_width="match_parent"
-                        android:layout_height="38dp"
+                        android:layout_height="42dp"
                         android:layout_marginHorizontal="16dp"
                         android:layout_marginBottom="8dp"
-                        android:background="@drawable/segmented_track_bg"
+                        android:background="@drawable/aurora_bar_surface_bg"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
                         android:paddingHorizontal="12dp">
+
+                        <ImageView
+                            android:layout_width="16dp"
+                            android:layout_height="16dp"
+                            android:layout_marginEnd="8dp"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_search_24"
+                            app:tint="@color/aurora_text_tertiary" />
 
                         <EditText
                             android:id="@+id/smsSearchInput"
@@ -1030,23 +876,12 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/requestSmsPermissionButton"
-                                style="@style/Widget.Material3.Button"
+                                style="@style/AuroraPrimaryButton"
                                 android:layout_width="wrap_content"
                                 android:layout_height="40dp"
                                 android:layout_marginTop="14dp"
-                                android:background="@drawable/pill_white_primary"
-                                android:foreground="@drawable/rounded_ripple_stadium"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
-                                android:stateListAnimator="@null"
                                 android:text="@string/permission_grant_action"
-                                android:textColor="@color/aurora_cta_text"
-                                android:textStyle="bold"
-                                android:visibility="gone"
-                                app:backgroundTint="@null"
-                                app:cornerRadius="999dp"
-                                app:elevation="0dp"
-                                app:rippleColor="@android:color/transparent" />
+                                android:visibility="gone" />
                         </LinearLayout>
 
                         <ProgressBar
@@ -1076,45 +911,25 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/ignoreSelectedButton"
-                        style="@style/Widget.Material3.Button"
+                        style="@style/AuroraSecondaryButton"
                         android:layout_width="0dp"
                         android:layout_height="46dp"
                         android:layout_marginEnd="10dp"
                         android:layout_weight="1"
-                        android:background="@drawable/pill_secondary_soft"
-                        android:foreground="@drawable/rounded_ripple_stadium"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:stateListAnimator="@null"
-                        android:textColor="@color/aurora_accent_dark"
                         android:textSize="14sp"
-                        android:textStyle="bold"
                         android:visibility="gone"
-                        app:backgroundTint="@null"
-                        app:cornerRadius="999dp"
-                        app:elevation="4dp"
-                        app:rippleColor="@android:color/transparent" />
+                        app:elevation="4dp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/forwardSelectedButton"
-                        style="@style/Widget.Material3.Button"
+                        style="@style/AuroraPrimaryButton"
                         android:layout_width="0dp"
                         android:layout_height="46dp"
                         android:layout_weight="1.15"
-                        android:background="@drawable/pill_white_primary"
-                        android:foreground="@drawable/rounded_ripple_stadium"
                         android:enabled="false"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:stateListAnimator="@null"
                         android:text="@string/sms_history_action_none"
-                        android:textColor="@color/aurora_cta_text"
                         android:textSize="14.5sp"
-                        android:textStyle="bold"
-                        app:backgroundTint="@null"
-                        app:cornerRadius="999dp"
-                        app:elevation="4dp"
-                        app:rippleColor="@android:color/transparent" />
+                        app:elevation="4dp" />
                 </LinearLayout>
             </FrameLayout>
 
@@ -1205,9 +1020,10 @@
 
                 <!-- Manual note bar -->
                 <LinearLayout
-                    style="@style/AuroraGlassCard"
+                    android:layout_width="match_parent"
                     android:layout_height="46dp"
                     android:layout_marginTop="10dp"
+                    android:background="@drawable/aurora_bar_surface_bg"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:paddingStart="14dp"
@@ -1231,24 +1047,13 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/appendInputButton"
-                        style="@style/Widget.Material3.Button"
+                        style="@style/AuroraPrimaryButton"
                         android:layout_width="wrap_content"
                         android:layout_height="34dp"
-                        android:background="@drawable/pill_white_primary"
-                        android:foreground="@drawable/rounded_ripple_stadium"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
                         android:minWidth="58dp"
                         android:paddingHorizontal="12dp"
-                        android:stateListAnimator="@null"
                         android:text="@string/console_append"
-                        android:textColor="@color/aurora_cta_text"
-                        android:textSize="12.5sp"
-                        android:textStyle="bold"
-                        app:backgroundTint="@null"
-                        app:cornerRadius="999dp"
-                        app:elevation="0dp"
-                        app:rippleColor="@android:color/transparent" />
+                        android:textSize="12.5sp" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -1436,48 +1241,13 @@
                                 android:paddingBottom="0dp"
                                 android:text="@string/theme_section_title" />
 
-                            <LinearLayout
-                                android:id="@+id/themeSegmentedControl"
+                            <com.smsagent.ui.AuroraSegmentedControl
+                                android:id="@+id/themeSegmented"
                                 android:layout_width="match_parent"
-                                android:layout_height="40dp"
+                                android:layout_height="38dp"
                                 android:layout_marginTop="8dp"
-                                android:background="@drawable/segmented_track_bg"
-                                android:orientation="horizontal"
-                                android:padding="3dp">
-
-                                <TextView
-                                    android:id="@+id/themeSegmentSystem"
-                                    android:foreground="@drawable/rounded_ripple_small"
-                                    android:layout_width="0dp"
-                                    android:layout_height="match_parent"
-                                    android:layout_weight="1"
-                                    android:gravity="center"
-                                    android:text="@string/theme_system"
-                                    android:textSize="13sp"
-                                    android:textStyle="bold" />
-
-                                <TextView
-                                    android:id="@+id/themeSegmentLight"
-                                    android:foreground="@drawable/rounded_ripple_small"
-                                    android:layout_width="0dp"
-                                    android:layout_height="match_parent"
-                                    android:layout_weight="1"
-                                    android:gravity="center"
-                                    android:text="@string/theme_light"
-                                    android:textSize="13sp"
-                                    android:textStyle="bold" />
-
-                                <TextView
-                                    android:id="@+id/themeSegmentDark"
-                                    android:foreground="@drawable/rounded_ripple_small"
-                                    android:layout_width="0dp"
-                                    android:layout_height="match_parent"
-                                    android:layout_weight="1"
-                                    android:gravity="center"
-                                    android:text="@string/theme_dark"
-                                    android:textSize="13sp"
-                                    android:textStyle="bold" />
-                            </LinearLayout>
+                                app:auroraSegmentTextSize="13sp"
+                                app:auroraSurfaceStyle="cardWell" />
                         </LinearLayout>
                     </LinearLayout>
 

@@ -1,9 +1,5 @@
 package com.smsagent
 
-import android.Manifest
-import android.content.pm.PackageManager
-import android.content.res.Configuration
-import android.net.Uri
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -16,19 +12,20 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.button.MaterialButton
 import com.smsagent.script.CustomScriptEngine
-import com.smsagent.script.ScriptPresets
 import com.smsagent.sms.IncomingSms
+import com.smsagent.sms.SmsInboxHelper
 import com.smsagent.state.AgentStateStore
 import com.smsagent.state.EventLogStore
 import com.smsagent.state.LogCodes
 import com.smsagent.ui.AuroraDialogs
 import com.smsagent.ui.Haptics
 import com.smsagent.ui.MotionUtils
-import com.smsagent.ui.SelectableTextDialog
+import com.smsagent.ui.ScriptDocDialog
+import com.smsagent.ui.ScriptPresetPickerDialog
+import com.smsagent.ui.SystemBarHelper
 import com.smsagent.ui.ThemePreferences
 import kotlin.concurrent.thread
 
@@ -43,6 +40,7 @@ class ScriptEditorActivity : AppCompatActivity() {
     private lateinit var metricsText: TextView
     private lateinit var clearButton: TextView
     private lateinit var codeInput: EditText
+    private lateinit var webhookHintText: TextView
     private lateinit var testBadge: TextView
     private lateinit var testSenderInput: EditText
     private lateinit var testBodyInput: EditText
@@ -56,15 +54,7 @@ class ScriptEditorActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemePreferences.applySavedMode(this)
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.navigationBarColor = android.graphics.Color.TRANSPARENT
-        val isNightMode = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-            Configuration.UI_MODE_NIGHT_YES
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = !isNightMode
-            isAppearanceLightNavigationBars = !isNightMode
-        }
+        SystemBarHelper.applyEdgeToEdge(this)
 
         setContentView(R.layout.activity_script_editor)
         bindViews()
@@ -84,6 +74,7 @@ class ScriptEditorActivity : AppCompatActivity() {
         metricsText = findViewById(R.id.scriptMetricsText)
         clearButton = findViewById(R.id.scriptClearButton)
         codeInput = findViewById(R.id.scriptCodeInput)
+        webhookHintText = findViewById(R.id.scriptWebhookHintText)
         testBadge = findViewById(R.id.scriptTestBadge)
         testSenderInput = findViewById(R.id.scriptTestSenderInput)
         testBodyInput = findViewById(R.id.scriptTestBodyInput)
@@ -106,6 +97,16 @@ class ScriptEditorActivity : AppCompatActivity() {
         testSenderInput.setText(AgentStateStore.getScriptTestSender(this))
         testBodyInput.setText(AgentStateStore.getScriptTestBody(this))
         updateMetrics(savedSnapshot)
+        updateWebhookHint()
+    }
+
+    private fun updateWebhookHint() {
+        val hasWebhook = AgentStateStore.getRemoteApiTemplate(this).isNotBlank()
+        webhookHintText.text = if (hasWebhook) {
+            "已检测到 Webhook 模板，可在脚本中直接调用 webhook.send() 复用；也可点「模板」或「文档」查看示例。"
+        } else {
+            "点击右上角「模板」可预览并载入预设脚本，点击「文档」查看完整 API 与协作方式。"
+        }
     }
 
     private fun bindActions() {
@@ -119,11 +120,9 @@ class ScriptEditorActivity : AppCompatActivity() {
         }
         docButton.setOnClickListener {
             Haptics.tick(this)
-            SelectableTextDialog.show(
-                this,
-                title = "自定义脚本 API 说明",
-                subtitle = "JavaScript ES6 · Rhino 沙箱",
-                body = ScriptPresets.API_REFERENCE_DOC,
+            ScriptDocDialog.show(
+                context = this,
+                onInsertCode = { snippet -> insertSnippet(snippet) },
             )
         }
         saveButton.setOnClickListener {
@@ -168,6 +167,7 @@ class ScriptEditorActivity : AppCompatActivity() {
             R.id.snippetSmsBody to "sms.body",
             R.id.snippetSmsSender to "sms.sender",
             R.id.snippetSmsTime to "sms.time",
+            R.id.snippetWebhookSend to """webhook.send({ title: "短信提醒", body: sms.body })""",
             R.id.snippetHttpPost to """http.post("https://example.com/webhook", { sender: sms.sender, body: sms.body })""",
             R.id.snippetHttpGet to """http.get("https://example.com/api?msg=" + utils.urlEncode(sms.body))""",
             R.id.snippetConfigUrl to "config.apiUrl",
@@ -236,22 +236,14 @@ class ScriptEditorActivity : AppCompatActivity() {
     }
 
     private fun showPresetPicker() {
-        val presets = ScriptPresets.all
-        val items = presets.map { "${it.title}\n${it.subtitle}" }.toTypedArray()
-        val dialog = AuroraDialogs.builder(this)
-            .setTitle("载入脚本模板")
-            .setItems(items) { _, index ->
-                val selected = presets[index]
-                Haptics.confirm(this)
-                codeInput.setText(selected.code)
-                codeInput.setSelection(0)
-                Toast.makeText(this, "已载入模板：${selected.title}", Toast.LENGTH_SHORT).show()
-            }
-            .setNegativeButton("取消") { _, _ ->
-                Haptics.tick(this)
-            }
-            .show()
-        AuroraDialogs.style(dialog, this)
+        ScriptPresetPickerDialog.show(
+            context = this,
+            hasExistingCode = codeInput.text?.toString().orEmpty().isNotBlank(),
+        ) { selected ->
+            codeInput.setText(selected.code)
+            codeInput.setSelection(0)
+            Toast.makeText(this, "已载入模板：${selected.title}", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun saveScript(finishAfter: Boolean) {
@@ -264,7 +256,7 @@ class ScriptEditorActivity : AppCompatActivity() {
         AgentStateStore.saveCustomScript(this, code)
         AgentStateStore.setCustomScriptEnabled(this, true)
         savedSnapshot = code
-        alignObservedSmsPointerIfNeeded()
+        SmsInboxHelper.syncLatestObservedSmsIdAsync(this, onlyIfUnset = true)
 
         EventLogStore.append(
             this,
@@ -276,28 +268,6 @@ class ScriptEditorActivity : AppCompatActivity() {
         Toast.makeText(this, "已保存并启用自定义脚本", Toast.LENGTH_SHORT).show()
         if (finishAfter) {
             finish()
-        }
-    }
-
-    private fun alignObservedSmsPointerIfNeeded() {
-        if (AgentStateStore.getLastObservedSmsId(this) > 0L) return
-        if (checkSelfPermission(Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) return
-        thread(name = "sms-script-pointer-sync") {
-            runCatching {
-                val uri = Uri.parse("content://sms/inbox")
-                contentResolver.query(uri, arrayOf("_id"), null, null, "date DESC")?.use { cursor ->
-                    if (cursor.moveToFirst()) {
-                        val latestId = cursor.getLong(cursor.getColumnIndexOrThrow("_id"))
-                        AgentStateStore.saveLastObservedSmsId(this, latestId)
-                        EventLogStore.append(
-                            this,
-                            "配置",
-                            LogCodes.CFG_POINTER_SYNCED,
-                            "已同步当前最新短信位置，后续只转发新收到的短信",
-                        )
-                    }
-                }
-            }
         }
     }
 

@@ -3,6 +3,8 @@ package com.smsagent.script
 import android.net.Uri
 import android.os.SystemClock
 import android.util.Base64
+import com.smsagent.network.HttpClientProvider
+import com.smsagent.network.RemoteApiTemplateRenderer
 import com.smsagent.sms.IncomingSms
 import com.smsagent.state.ErrorTranslator
 import com.smsagent.state.LogCodes
@@ -54,12 +56,12 @@ object CustomScriptEngine {
 
     private val ALLOWED_METHODS = setOf("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD")
 
-    private val httpClient: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(5, TimeUnit.SECONDS)
-        .readTimeout(8, TimeUnit.SECONDS)
-        .writeTimeout(8, TimeUnit.SECONDS)
-        .callTimeout(10, TimeUnit.SECONDS)
-        .build()
+    private val httpClient: OkHttpClient = HttpClientProvider.create(
+        connectTimeoutSec = 5,
+        readTimeoutSec = 8,
+        writeTimeoutSec = 8,
+        callTimeoutSec = 10,
+    )
 
     private class ScriptTimeoutError(message: String) : Error(message)
 
@@ -161,7 +163,8 @@ object CustomScriptEngine {
             val consoleObj = buildConsoleObject(cx, scope, logs)
             val utilsObj = buildUtilsObject(cx, scope)
             val httpObj = buildHttpObject(cx, scope, dryRun, httpCalls)
-            val ctxObj = buildCtxObject(cx, scope, smsObj, configObj, httpObj, utilsObj, logFn)
+            val webhookObj = buildWebhookObject(cx, scope, sms, configuredApiUrl, dryRun, httpCalls)
+            val ctxObj = buildCtxObject(cx, scope, smsObj, configObj, httpObj, webhookObj, utilsObj, logFn)
 
             ScriptableObject.putProperty(scope, "sms", smsObj)
             ScriptableObject.putProperty(scope, "config", configObj)
@@ -169,6 +172,7 @@ object CustomScriptEngine {
             ScriptableObject.putProperty(scope, "console", consoleObj)
             ScriptableObject.putProperty(scope, "utils", utilsObj)
             ScriptableObject.putProperty(scope, "http", httpObj)
+            ScriptableObject.putProperty(scope, "webhook", webhookObj)
             ScriptableObject.putProperty(scope, "ctx", ctxObj)
 
             val topLevelResult = cx.evaluateString(scope, script, SCRIPT_SOURCE_NAME, 1, null)
@@ -316,12 +320,97 @@ object CustomScriptEngine {
         }
     }
 
+    private fun buildWebhookObject(
+        cx: RhinoContext,
+        scope: Scriptable,
+        sms: IncomingSms,
+        configuredApiUrl: String,
+        dryRun: Boolean,
+        httpCalls: MutableList<ScriptHttpCallRecord>,
+    ): Scriptable {
+        val defaultTime = TimeFormatter.format(sms.receivedAtMillis)
+
+        fun renderUrl(sandboxed: SandboxedContext, overrides: Scriptable?): String {
+            if (configuredApiUrl.isBlank()) {
+                throwApiError(
+                    sandboxed,
+                    LogCodes.ERR_API_UNCONFIGURED,
+                    "尚未配置 Webhook 模板地址，请先在配置页保存",
+                )
+            }
+            val title = overrides?.let { readOptionalString(it, "title") } ?: sms.title
+            val sender = overrides?.let { readOptionalString(it, "sender") } ?: sms.sender
+            val body = overrides?.let { readOptionalString(it, "body") } ?: sms.body
+            val time = overrides?.let { readOptionalString(it, "time") } ?: defaultTime
+            return RemoteApiTemplateRenderer.render(
+                template = configuredApiUrl,
+                title = title,
+                sender = sender,
+                body = body,
+                time = time,
+            ) ?: throwApiError(
+                sandboxed,
+                LogCodes.ERR_INVALID_URL,
+                "Webhook 模板地址格式无效，请检查是否以 http:// 或 https:// 开头",
+            )
+        }
+
+        return cx.newObject(scope).apply {
+            ScriptableObject.putProperty(this, "template", configuredApiUrl)
+            ScriptableObject.putProperty(this, "configured", configuredApiUrl.isNotBlank())
+            ScriptableObject.putProperty(this, "render", object : BaseFunction() {
+                override fun call(
+                    callCx: RhinoContext,
+                    callScope: Scriptable,
+                    thisObj: Scriptable,
+                    args: Array<out Any?>,
+                ): Any {
+                    val sandboxed = callCx as SandboxedContext
+                    val overrides = args.firstOrNull() as? Scriptable
+                    return renderUrl(sandboxed, overrides)
+                }
+            })
+            ScriptableObject.putProperty(this, "send", object : BaseFunction() {
+                override fun call(
+                    callCx: RhinoContext,
+                    callScope: Scriptable,
+                    thisObj: Scriptable,
+                    args: Array<out Any?>,
+                ): Any {
+                    val sandboxed = callCx as SandboxedContext
+                    val overrides = args.firstOrNull() as? Scriptable
+                    val renderedUrl = renderUrl(sandboxed, overrides)
+                    val options = callCx.newObject(callScope).apply {
+                        ScriptableObject.putProperty(this, "method", "GET")
+                        ScriptableObject.putProperty(this, "url", renderedUrl)
+                        overrides?.let { obj ->
+                            readOptionalScriptable(obj, "headers")?.let { h ->
+                                ScriptableObject.putProperty(this, "headers", h)
+                            }
+                            readOptionalNumber(obj, "timeoutMs")?.let { t ->
+                                ScriptableObject.putProperty(this, "timeoutMs", t)
+                            }
+                        }
+                    }
+                    return executeHttpFromOptions(
+                        cx = sandboxed,
+                        scope = callScope,
+                        options = options,
+                        dryRun = dryRun,
+                        httpCalls = httpCalls,
+                    ).jsResponse
+                }
+            })
+        }
+    }
+
     private fun buildCtxObject(
         cx: RhinoContext,
         scope: Scriptable,
         smsObj: Scriptable,
         configObj: Scriptable,
         httpObj: Scriptable,
+        webhookObj: Scriptable,
         utilsObj: Scriptable,
         logFn: BaseFunction,
     ): Scriptable {
@@ -329,6 +418,7 @@ object CustomScriptEngine {
             ScriptableObject.putProperty(this, "sms", smsObj)
             ScriptableObject.putProperty(this, "config", configObj)
             ScriptableObject.putProperty(this, "http", httpObj)
+            ScriptableObject.putProperty(this, "webhook", webhookObj)
             ScriptableObject.putProperty(this, "utils", utilsObj)
             ScriptableObject.putProperty(this, "log", logFn)
         }

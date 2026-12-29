@@ -13,8 +13,19 @@ object UpdatePreferences {
     private const val KEY_CACHED_BODY = "cached_body"
     private const val KEY_RATE_LIMIT_RESET_AT = "rate_limit_reset_at"
     private const val KEY_LAST_SEEN_VERSION_CODE = "last_seen_version_code"
+    private const val KEY_DL_TAG = "download_tag"
+    private const val KEY_DL_URL = "download_url"
+    private const val KEY_DL_TOTAL_BYTES = "download_total_bytes"
+    private const val KEY_DL_SHA256 = "download_sha256"
     private const val AUTO_CHECK_INTERVAL_MILLIS = 12 * 60 * 60 * 1000L
     const val MANUAL_MIN_INTERVAL_MILLIS = 30 * 60 * 1000L
+
+    data class DownloadMeta(
+        val tagName: String,
+        val url: String,
+        val totalBytes: Long,
+        val sha256: String?,
+    )
 
     fun isAutoCheckEnabled(context: Context): Boolean {
         return prefs(context).getBoolean(KEY_AUTO_CHECK_ENABLED, true)
@@ -71,6 +82,39 @@ object UpdatePreferences {
 
     fun saveRateLimitResetAt(context: Context, resetAtMillis: Long) {
         prefs(context).edit().putLong(KEY_RATE_LIMIT_RESET_AT, resetAtMillis).apply()
+    }
+
+    fun saveDownloadMeta(
+        context: Context,
+        tag: String,
+        url: String,
+        totalBytes: Long,
+        sha256: String?,
+    ) {
+        prefs(context).edit()
+            .putString(KEY_DL_TAG, tag)
+            .putString(KEY_DL_URL, url)
+            .putLong(KEY_DL_TOTAL_BYTES, totalBytes)
+            .putString(KEY_DL_SHA256, sha256)
+            .apply()
+    }
+
+    fun getDownloadMeta(context: Context): DownloadMeta? {
+        val sp = prefs(context)
+        val tag = sp.getString(KEY_DL_TAG, null)?.takeIf { it.isNotBlank() } ?: return null
+        val url = sp.getString(KEY_DL_URL, null)?.takeIf { it.isNotBlank() } ?: return null
+        val total = sp.getLong(KEY_DL_TOTAL_BYTES, 0L)
+        val sha256 = sp.getString(KEY_DL_SHA256, null)?.takeIf { it.isNotBlank() }
+        return DownloadMeta(tagName = tag, url = url, totalBytes = total, sha256 = sha256)
+    }
+
+    fun clearDownloadMeta(context: Context) {
+        prefs(context).edit()
+            .remove(KEY_DL_TAG)
+            .remove(KEY_DL_URL)
+            .remove(KEY_DL_TOTAL_BYTES)
+            .remove(KEY_DL_SHA256)
+            .apply()
     }
 
     /** 上次成功检查在 30 分钟以内：手动点检查时直接用缓存，不再发请求。 */

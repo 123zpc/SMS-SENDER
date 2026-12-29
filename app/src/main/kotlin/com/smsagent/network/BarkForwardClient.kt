@@ -15,11 +15,12 @@ object BarkForwardClient {
 
     private const val TAG = "BarkForwardClient"
 
-    private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(4, TimeUnit.SECONDS)
-        .readTimeout(6, TimeUnit.SECONDS)
-        .callTimeout(8, TimeUnit.SECONDS)
-        .build()
+    private val client: OkHttpClient = HttpClientProvider.create(
+        connectTimeoutSec = 4,
+        readTimeoutSec = 6,
+        writeTimeoutSec = 6,
+        callTimeoutSec = 8,
+    )
 
     private val callbackExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "sms-forward-callback").apply { isDaemon = false }

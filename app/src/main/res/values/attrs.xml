@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <declare-styleable name="AuroraSegmentedControl">
+        <attr name="auroraSurfaceStyle" format="enum">
+            <enum name="cardWell" value="0" />
+            <enum name="canvasBar" value="1" />
+        </attr>
+        <attr name="auroraSegmentTextSize" format="dimension" />
+    </declare-styleable>
+</resources>

@@ -11,7 +11,13 @@
     <color name="aurora_divider">#120F172A</color>
     <color name="aurora_ripple">#142563EB</color>
     <color name="aurora_dialog_surface">#FAFFFFFF</color>
-    <color name="aurora_dialog_box">#F1F5F9</color>
+
+    <!-- Unified surface hierarchy -->
+    <color name="aurora_input_well">#F1F5F9</color>
+    <color name="aurora_dialog_box">@color/aurora_input_well</color>
+    <color name="aurora_segmented_canvas_track">#E9EEF7</color>
+    <color name="aurora_segmented_card_track">#F1F5F9</color>
+    <color name="aurora_switch_track_off">#CBD5E1</color>
 
     <color name="aurora_text_primary">#0F172A</color>
     <color name="aurora_text_secondary">#64748B</color>
@@ -40,69 +46,21 @@
     <color name="console_text">#1E293B</color>
     <color name="console_muted">#64748B</color>
 
+    <!-- Syntax highlighting tokens -->
+    <color name="aurora_code_keyword">#7C3AED</color>
+    <color name="aurora_code_string">#059669</color>
+    <color name="aurora_code_comment">#64748B</color>
+    <color name="aurora_code_builtin">#2563EB</color>
+    <color name="aurora_code_number">#D97706</color>
+
     <!-- Liquid glass tab bar tint -->
     <color name="liquid_glass_tab_tint">#00FFFFFF</color>
 
     <!-- Segmented control -->
-    <color name="segmented_track_bg_color">#F1F5F9</color>
+    <color name="segmented_track_bg_color">@color/aurora_segmented_card_track</color>
     <color name="segmented_active_bg_color">#FFFFFF</color>
 
     <!-- Charts -->
     <color name="chart_track">#E2E8F0</color>
     <color name="chart_baseline">#140F172A</color>
-
-    <!-- Compatibility aliases for shared drawables/legacy resources -->
-    <color name="ios_bg_grouped">@color/aurora_canvas</color>
-    <color name="ios_bg_card">@color/aurora_glass_solid</color>
-    <color name="ios_bg_input">#F1F5F9</color>
-    <color name="ios_bg_input_soft">#F1F5F9</color>
-    <color name="ios_bg_selected">@color/aurora_glass_selected</color>
-    <color name="ios_separator">@color/aurora_divider</color>
-    <color name="ios_tab_bar_bg">#66FFFFFF</color>
-    <color name="ios_label_primary">@color/aurora_text_primary</color>
-    <color name="ios_label_secondary">@color/aurora_text_secondary</color>
-    <color name="ios_label_tertiary">@color/aurora_text_tertiary</color>
-    <color name="ios_chevron">@color/aurora_chevron</color>
-    <color name="ios_blue">@color/aurora_accent</color>
-    <color name="ios_blue_bg">@color/aurora_accent_bg</color>
-    <color name="ios_green">@color/aurora_emerald</color>
-    <color name="ios_green_bg">@color/aurora_emerald_bg</color>
-    <color name="ios_orange">@color/aurora_amber</color>
-    <color name="ios_orange_bg">@color/aurora_amber_bg</color>
-    <color name="ios_red">@color/aurora_rose</color>
-    <color name="ios_red_bg">@color/aurora_rose_bg</color>
-    <color name="ios_indigo">@color/aurora_indigo</color>
-    <color name="ios_gray_badge">#E2E8F0</color>
-    <color name="ios_switch_track_off">#CBD5E1</color>
-
-    <color name="accent">@color/aurora_accent</color>
-    <color name="accent_on">#FFFFFF</color>
-    <color name="accent_container">@color/aurora_accent_bg</color>
-    <color name="accent_container_on">@color/aurora_accent_dark</color>
-    <color name="bg_canvas">@color/aurora_canvas</color>
-    <color name="bg_surface">#FFFFFF</color>
-    <color name="bg_surface_tonal">#F1F5F9</color>
-    <color name="bg_selected">@color/aurora_glass_selected</color>
-    <color name="divider">@color/aurora_divider</color>
-    <color name="text_primary">@color/aurora_text_primary</color>
-    <color name="text_secondary">@color/aurora_text_secondary</color>
-    <color name="text_tertiary">@color/aurora_text_tertiary</color>
-    <color name="status_ok">@color/aurora_emerald</color>
-    <color name="status_ok_bg">@color/aurora_emerald_bg</color>
-    <color name="status_warn">@color/aurora_amber</color>
-    <color name="status_warn_bg">@color/aurora_amber_bg</color>
-    <color name="status_error">@color/aurora_rose</color>
-    <color name="status_error_bg">@color/aurora_rose_bg</color>
-
-    <color name="seed">@color/aurora_accent</color>
-    <color name="accent_orange">@color/aurora_amber</color>
-    <color name="brand_surface">@color/aurora_canvas</color>
-    <color name="brand_surface_container">@color/aurora_glass_solid</color>
-    <color name="brand_outline">@color/aurora_glass_border</color>
-    <color name="header_panel_start">@color/aurora_canvas_top</color>
-    <color name="header_panel_end">@color/aurora_canvas</color>
-    <color name="console_background">@color/console_bg</color>
-    <color name="console_toolbar">#FFFFFF</color>
-    <color name="console_accent">@color/aurora_accent</color>
-    <color name="console_warning">@color/aurora_rose</color>
 </resources>

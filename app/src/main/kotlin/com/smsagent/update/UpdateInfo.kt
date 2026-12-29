@@ -9,6 +9,7 @@ data class UpdateInfo(
     val apkDownloadUrl: String?,
     val apkSizeBytes: Long,
     val publishedAt: String,
+    val apkSha256: String? = null,
 ) {
     fun formattedApkSize(): String? {
         if (apkSizeBytes <= 0L) return null

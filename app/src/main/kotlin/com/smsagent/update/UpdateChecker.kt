@@ -4,11 +4,9 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import com.smsagent.R
+import com.smsagent.network.HttpClientProvider
+import com.smsagent.util.TimeFormatter
 import java.io.IOException
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -23,11 +21,12 @@ object UpdateChecker {
     private const val LATEST_RELEASE_PAGE =
         "https://github.com/123zpc/SMS-SENDER/releases/latest"
 
-    private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(5, TimeUnit.SECONDS)
-        .readTimeout(8, TimeUnit.SECONDS)
-        .callTimeout(12, TimeUnit.SECONDS)
-        .build()
+    private val client: OkHttpClient = HttpClientProvider.create(
+        connectTimeoutSec = 5,
+        readTimeoutSec = 8,
+        writeTimeoutSec = 8,
+        callTimeoutSec = 12,
+    )
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -252,6 +251,7 @@ object UpdateChecker {
 
         var apkUrl: String? = null
         var apkSize = 0L
+        var apkSha256: String? = null
         val assets = json.optJSONArray("assets")
         if (assets != null) {
             for (i in 0 until assets.length()) {
@@ -261,6 +261,13 @@ object UpdateChecker {
                 if (name.endsWith(".apk", ignoreCase = true) && downloadUrl.isNotBlank()) {
                     apkUrl = downloadUrl
                     apkSize = asset.optLong("size", 0L)
+                    val digest = asset.optString("digest", "").trim()
+                    if (digest.startsWith("sha256:", ignoreCase = true)) {
+                        val hex = digest.substringAfter(":").trim().lowercase()
+                        if (hex.length == 64 && hex.all { it in '0'..'9' || it in 'a'..'f' }) {
+                            apkSha256 = hex
+                        }
+                    }
                     break
                 }
             }
@@ -279,6 +286,7 @@ object UpdateChecker {
                 apkDownloadUrl = apkUrl,
                 apkSizeBytes = apkSize,
                 publishedAt = publishedAt,
+                apkSha256 = apkSha256,
             ),
         )
     }
@@ -292,8 +300,7 @@ object UpdateChecker {
 
     private fun rateLimitMessage(context: Context, resetAtMillis: Long): String {
         if (resetAtMillis > System.currentTimeMillis()) {
-            val time = SimpleDateFormat("HH:mm", Locale.getDefault())
-                .format(Date(resetAtMillis))
+            val time = TimeFormatter.formatHourMinute(resetAtMillis)
             return context.getString(R.string.update_rate_limited_timed, time)
         }
         return context.getString(R.string.update_rate_limited)

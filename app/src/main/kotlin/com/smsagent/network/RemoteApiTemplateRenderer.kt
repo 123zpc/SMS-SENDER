@@ -9,33 +9,55 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 object RemoteApiTemplateRenderer {
 
     fun render(template: String, sms: IncomingSms): String? {
+        return render(
+            template = template,
+            title = sms.title,
+            sender = sms.sender,
+            body = sms.body,
+            time = TimeFormatter.format(sms.receivedAtMillis),
+        )
+    }
+
+    fun render(
+        template: String,
+        title: String,
+        sender: String,
+        body: String,
+        time: String,
+    ): String? {
         val trimmedTemplate = template.trim()
         if (trimmedTemplate.isBlank()) {
             return null
         }
 
         return if (SmsTemplateFields.allTokens.any { token -> trimmedTemplate.contains(token) }) {
-            renderTemplateUrl(trimmedTemplate, sms)
+            renderTemplateUrl(trimmedTemplate, title, sender, body, time)
         } else {
-            renderLegacyBarkUrl(trimmedTemplate, sms)
+            renderLegacyBarkUrl(trimmedTemplate, title, body)
         }
     }
 
-    private fun renderTemplateUrl(template: String, sms: IncomingSms): String? {
+    private fun renderTemplateUrl(
+        template: String,
+        title: String,
+        sender: String,
+        body: String,
+        time: String,
+    ): String? {
         val rendered = template
-            .replace(SmsTemplateFields.TOKEN_TITLE, encode(sms.title))
-            .replace(SmsTemplateFields.TOKEN_SENDER, encode(sms.sender))
-            .replace(SmsTemplateFields.TOKEN_TIME, encode(TimeFormatter.format(sms.receivedAtMillis)))
-            .replace(SmsTemplateFields.TOKEN_BODY, encode(sms.body))
+            .replace(SmsTemplateFields.TOKEN_TITLE, encode(title))
+            .replace(SmsTemplateFields.TOKEN_SENDER, encode(sender))
+            .replace(SmsTemplateFields.TOKEN_TIME, encode(time))
+            .replace(SmsTemplateFields.TOKEN_BODY, encode(body))
 
         return rendered.takeIf { it.toHttpUrlOrNull() != null }
     }
 
-    private fun renderLegacyBarkUrl(baseApiUrl: String, sms: IncomingSms): String? {
+    private fun renderLegacyBarkUrl(baseApiUrl: String, title: String, body: String): String? {
         val baseUrl = baseApiUrl.trimEnd('/').toHttpUrlOrNull() ?: return null
         return baseUrl.newBuilder()
-            .addPathSegment(sms.title)
-            .addPathSegment(sms.body)
+            .addPathSegment(title)
+            .addPathSegment(body)
             .build()
             .toString()
     }
