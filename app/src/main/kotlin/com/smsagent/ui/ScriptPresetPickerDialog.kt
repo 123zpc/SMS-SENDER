@@ -48,21 +48,12 @@ object ScriptPresetPickerDialog {
             val codeWrap = card.findViewById<HorizontalScrollView>(R.id.presetCodePreviewWrap)
             val codeText = card.findViewById<TextView>(R.id.presetCodePreviewText)
 
-            badge.text = preset.category
-            when (preset.tone) {
-                PresetTone.EMERALD -> {
-                    badge.setBackgroundResource(R.drawable.pill_emerald)
-                    badge.setTextColor(ContextCompat.getColor(context, R.color.aurora_emerald))
-                }
-                PresetTone.AMBER -> {
-                    badge.setBackgroundResource(R.drawable.status_pill_warn)
-                    badge.setTextColor(ContextCompat.getColor(context, R.color.aurora_amber))
-                }
-                PresetTone.ACCENT -> {
-                    badge.setBackgroundResource(R.drawable.pill_glacier)
-                    badge.setTextColor(ContextCompat.getColor(context, R.color.aurora_accent_dark))
-                }
+            val tone = when (preset.tone) {
+                PresetTone.EMERALD -> AuroraBadges.Tone.SUCCESS
+                PresetTone.AMBER -> AuroraBadges.Tone.WARN
+                PresetTone.ACCENT -> AuroraBadges.Tone.INFO
             }
+            AuroraBadges.apply(badge, preset.category, tone)
 
             title.text = preset.title
             subtitle.text = preset.subtitle

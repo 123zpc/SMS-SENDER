@@ -61,53 +61,19 @@
 
         <TextView
             android:id="@+id/scriptPresetButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="6dp"
-            android:background="@drawable/pill_secondary_soft"
-            android:clickable="true"
-            android:focusable="true"
-            android:fontFamily="sans-serif-medium"
-            android:foreground="@drawable/rounded_ripple_stadium"
-            android:paddingHorizontal="11dp"
-            android:paddingVertical="6dp"
-            android:text="模板"
-            android:textColor="@color/aurora_accent_dark"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            style="@style/AuroraTopBarAction"
+            android:text="模板" />
 
         <TextView
             android:id="@+id/scriptDocButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="6dp"
-            android:background="@drawable/pill_secondary_soft"
-            android:clickable="true"
-            android:focusable="true"
-            android:fontFamily="sans-serif-medium"
-            android:foreground="@drawable/rounded_ripple_stadium"
-            android:paddingHorizontal="11dp"
-            android:paddingVertical="6dp"
-            android:text="文档"
-            android:textColor="@color/aurora_accent_dark"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            style="@style/AuroraTopBarAction"
+            android:text="文档" />
 
         <TextView
             android:id="@+id/scriptSaveButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/pill_white_primary"
-            android:clickable="true"
-            android:focusable="true"
-            android:fontFamily="sans-serif-medium"
-            android:foreground="@drawable/rounded_ripple_stadium"
-            android:paddingHorizontal="14dp"
-            android:paddingVertical="6dp"
-            android:text="保存"
-            android:textColor="@color/aurora_cta_text"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            style="@style/AuroraTopBarPrimaryAction"
+            android:layout_marginStart="4dp"
+            android:text="保存" />
     </LinearLayout>
 
     <ScrollView
@@ -219,11 +185,18 @@
                         android:text="脚本代码"
                         android:textStyle="bold" />
 
+                    <ImageButton
+                        android:id="@+id/scriptCodeInfoBtn"
+                        style="@style/AuroraInfoIconButton"
+                        android:layout_marginStart="2dp"
+                        android:contentDescription="脚本编辑说明"
+                        android:src="@drawable/ic_info_24" />
+
                     <TextView
                         android:id="@+id/scriptMetricsText"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
+                        android:layout_marginStart="6dp"
                         android:layout_weight="1"
                         android:fontFamily="monospace"
                         android:fontFeatureSettings="tnum"
@@ -233,17 +206,8 @@
 
                     <TextView
                         android:id="@+id/scriptClearButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:foreground="@drawable/rounded_ripple_stadium"
-                        android:paddingHorizontal="8dp"
-                        android:paddingVertical="3dp"
-                        android:text="清空"
-                        android:textColor="@color/aurora_rose"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
+                        style="@style/AuroraTopBarActionDanger"
+                        android:text="清空" />
                 </LinearLayout>
 
                 <EditText
@@ -262,16 +226,6 @@
                     android:textColor="@color/aurora_text_primary"
                     android:textColorHint="@color/aurora_text_tertiary"
                     android:textSize="12.5sp" />
-
-                <TextView
-                    android:id="@+id/scriptWebhookHintText"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:lineSpacingExtra="2dp"
-                    android:text="点击右上角「模板」可预览并载入预设脚本，点击「文档」查看完整 API 与协作方式。"
-                    android:textColor="@color/aurora_text_tertiary"
-                    android:textSize="11.5sp" />
             </LinearLayout>
 
             <!-- Sandbox Test Card -->
@@ -287,25 +241,34 @@
                     android:orientation="horizontal"
                     android:paddingBottom="10dp">
 
-                    <TextView
-                        style="@style/AuroraRowTitle"
+                    <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="调试与运行测试"
-                        android:textStyle="bold" />
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/AuroraRowTitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="调试与运行测试"
+                            android:textStyle="bold" />
+
+                        <ImageButton
+                            android:id="@+id/scriptTestInfoBtn"
+                            style="@style/AuroraInfoIconButton"
+                            android:layout_marginStart="2dp"
+                            android:contentDescription="调试测试说明"
+                            android:src="@drawable/ic_info_24" />
+                    </LinearLayout>
 
                     <TextView
                         android:id="@+id/scriptTestBadge"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        style="@style/AuroraStatusBadge"
                         android:background="@drawable/segmented_track_bg"
-                        android:paddingHorizontal="9dp"
-                        android:paddingVertical="3dp"
                         android:text="未运行"
-                        android:textColor="@color/aurora_text_secondary"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
+                        android:textColor="@color/aurora_text_secondary" />
                 </LinearLayout>
 
                 <TextView

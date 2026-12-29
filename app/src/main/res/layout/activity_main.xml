@@ -96,32 +96,22 @@
                 android:id="@+id/historyTopActions"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="2dp"
+                android:layout_marginBottom="3dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:visibility="gone">
 
                 <TextView
                     android:id="@+id/selectAllTextButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="30dp"
-                    android:background="@drawable/pill_glacier"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:foreground="@drawable/rounded_ripple_stadium"
-                    android:gravity="center"
-                    android:paddingHorizontal="12dp"
-                    android:text="@string/sms_history_select_all"
-                    android:textColor="@color/aurora_accent"
-                    android:textSize="12.5sp"
-                    android:textStyle="bold" />
+                    style="@style/AuroraTopBarAction"
+                    android:text="@string/sms_history_select_all" />
 
                 <ImageButton
                     android:id="@+id/refreshHistoryButton"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:layout_marginStart="6dp"
-                    android:background="@drawable/rounded_ripple_stadium"
+                    android:layout_width="30dp"
+                    android:layout_height="30dp"
+                    android:layout_marginStart="2dp"
+                    android:background="@drawable/rounded_ripple_small"
                     android:contentDescription="@string/console_refresh"
                     android:padding="5dp"
                     android:scaleType="centerInside"
@@ -141,51 +131,23 @@
 
                 <TextView
                     android:id="@+id/refreshButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="30dp"
-                    android:background="@drawable/rounded_ripple_small"
-                    android:fontFamily="sans-serif-medium"
-                    android:gravity="center"
-                    android:paddingHorizontal="9dp"
-                    android:text="@string/console_refresh"
-                    android:textColor="@color/aurora_accent"
-                    android:textSize="13sp" />
+                    style="@style/AuroraTopBarAction"
+                    android:text="@string/console_refresh" />
 
                 <TextView
                     android:id="@+id/copyButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="30dp"
-                    android:background="@drawable/rounded_ripple_small"
-                    android:fontFamily="sans-serif-medium"
-                    android:gravity="center"
-                    android:paddingHorizontal="9dp"
-                    android:text="@string/console_copy"
-                    android:textColor="@color/aurora_accent"
-                    android:textSize="13sp" />
+                    style="@style/AuroraTopBarAction"
+                    android:text="@string/console_copy" />
 
                 <TextView
                     android:id="@+id/exportButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="30dp"
-                    android:background="@drawable/rounded_ripple_small"
-                    android:fontFamily="sans-serif-medium"
-                    android:gravity="center"
-                    android:paddingHorizontal="9dp"
-                    android:text="@string/console_export"
-                    android:textColor="@color/aurora_accent"
-                    android:textSize="13sp" />
+                    style="@style/AuroraTopBarAction"
+                    android:text="@string/console_export" />
 
                 <TextView
                     android:id="@+id/clearLogButtonConsole"
-                    android:layout_width="wrap_content"
-                    android:layout_height="30dp"
-                    android:background="@drawable/rounded_ripple_small"
-                    android:fontFamily="sans-serif-medium"
-                    android:gravity="center"
-                    android:paddingHorizontal="9dp"
-                    android:text="@string/clear_log"
-                    android:textColor="@color/aurora_rose"
-                    android:textSize="13sp" />
+                    style="@style/AuroraTopBarActionDanger"
+                    android:text="@string/clear_log" />
             </LinearLayout>
         </LinearLayout>
 
@@ -223,14 +185,14 @@
                         android:foreground="@drawable/rounded_ripple_stadium"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="12dp"
+                        android:layout_marginBottom="8dp"
                         android:background="@drawable/status_pill_warn"
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
                         android:paddingHorizontal="14dp"
-                        android:paddingVertical="10dp"
+                        android:paddingVertical="8dp"
                         android:visibility="gone">
 
                         <View
@@ -259,8 +221,8 @@
                         android:background="@drawable/glass_hero_card_bg"
                         android:orientation="vertical"
                         android:paddingHorizontal="16dp"
-                        android:paddingTop="12dp"
-                        android:paddingBottom="10dp">
+                        android:paddingTop="10dp"
+                        android:paddingBottom="8dp">
 
                         <LinearLayout
                             android:layout_width="match_parent"
@@ -304,7 +266,7 @@
                                     android:includeFontPadding="false"
                                     android:text="0"
                                     android:textColor="@color/aurora_text_primary"
-                                    android:textSize="36sp"
+                                    android:textSize="32sp"
                                     android:textStyle="bold" />
                             </LinearLayout>
 
@@ -340,16 +302,16 @@
                             android:id="@+id/sparklineAreaView"
                             android:layout_width="match_parent"
                             android:layout_height="0dp"
-                            android:layout_marginTop="8dp"
+                            android:layout_marginTop="6dp"
                             android:layout_weight="1"
-                            android:minHeight="56dp" />
+                            android:minHeight="48dp" />
                     </LinearLayout>
 
                     <!-- Dual Metric Pills -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="8dp"
                         android:orientation="horizontal">
 
                         <LinearLayout
@@ -360,7 +322,7 @@
                             android:layout_weight="1"
                             android:gravity="center_vertical"
                             android:paddingHorizontal="14dp"
-                            android:paddingVertical="10dp">
+                            android:paddingVertical="8dp">
 
                             <TextView
                                 android:layout_width="wrap_content"
@@ -371,11 +333,12 @@
 
                             <TextView
                                 android:id="@+id/successRateValue"
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
                                 android:fontFamily="monospace"
                                 android:fontFeatureSettings="tnum"
+                                android:paddingEnd="4dp"
                                 android:text="--"
                                 android:textColor="@color/aurora_emerald"
                                 android:textSize="16sp"
@@ -394,7 +357,7 @@
                             android:foreground="@drawable/rounded_ripple"
                             android:gravity="center_vertical"
                             android:paddingHorizontal="14dp"
-                            android:paddingVertical="10dp">
+                            android:paddingVertical="8dp">
 
                             <TextView
                                 android:layout_width="wrap_content"
@@ -457,30 +420,45 @@
 
                     <Space
                         android:layout_width="match_parent"
-                        android:layout_height="12dp"
+                        android:layout_height="8dp"
                         android:layout_weight="0.35"
-                        android:minHeight="12dp" />
+                        android:minHeight="8dp" />
 
                     <!-- Forwarding Config Card -->
-                    <TextView
-                        style="@style/AuroraSectionLabel"
+                    <LinearLayout
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="0dp"
-                        android:paddingBottom="6dp"
-                        android:text="@string/section_forward_config" />
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingBottom="4dp">
+
+                        <TextView
+                            style="@style/AuroraSectionLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="0dp"
+                            android:paddingBottom="0dp"
+                            android:text="@string/section_forward_config" />
+
+                        <ImageButton
+                            android:id="@+id/forwardConfigInfoBtn"
+                            style="@style/AuroraInfoIconButton"
+                            android:layout_marginStart="2dp"
+                            android:contentDescription="转发配置说明"
+                            android:src="@drawable/ic_info_24" />
+                    </LinearLayout>
 
                     <LinearLayout
                         style="@style/AuroraGlassCard"
                         android:paddingHorizontal="14dp"
-                        android:paddingVertical="12dp">
+                        android:paddingVertical="10dp">
 
                         <!-- Mode Switcher: Webhook Template vs Custom Script -->
                         <com.smsagent.ui.AuroraSegmentedControl
                             android:id="@+id/forwardModeSegmented"
                             android:layout_width="match_parent"
-                            android:layout_height="38dp"
-                            android:layout_marginBottom="12dp"
+                            android:layout_height="36dp"
+                            android:layout_marginBottom="8dp"
                             app:auroraSegmentTextSize="12sp"
                             app:auroraSurfaceStyle="cardWell" />
 
@@ -512,8 +490,7 @@
                                     app:boxStrokeColor="@color/aurora_accent"
                                     app:boxStrokeWidth="0dp"
                                     app:boxStrokeWidthFocused="1.2dp"
-                                    app:endIconMode="clear_text"
-                                    app:helperText="@string/remote_api_helper">
+                                    app:endIconMode="clear_text">
 
                                     <com.google.android.material.textfield.TextInputEditText
                                         android:id="@+id/barkApiInput"
@@ -530,7 +507,7 @@
                                 <HorizontalScrollView
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:layout_marginTop="10dp"
+                                    android:layout_marginTop="8dp"
                                     android:scrollbars="none">
 
                                     <LinearLayout
@@ -577,28 +554,37 @@
                                     android:layout_height="wrap_content"
                                     android:gravity="center_vertical"
                                     android:orientation="horizontal"
-                                    android:paddingBottom="8dp">
+                                    android:paddingBottom="6dp">
 
-                                    <TextView
-                                        style="@style/AuroraRowTitle"
+                                    <LinearLayout
                                         android:layout_width="0dp"
                                         android:layout_height="wrap_content"
                                         android:layout_weight="1"
-                                        android:text="JavaScript 脚本引擎"
-                                        android:textSize="13.5sp"
-                                        android:textStyle="bold" />
+                                        android:gravity="center_vertical"
+                                        android:orientation="horizontal">
+
+                                        <TextView
+                                            style="@style/AuroraRowTitle"
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="wrap_content"
+                                            android:text="JavaScript 脚本引擎"
+                                            android:textSize="13.5sp"
+                                            android:textStyle="bold" />
+
+                                        <ImageButton
+                                            android:id="@+id/scriptEngineInfoBtn"
+                                            style="@style/AuroraInfoIconButton"
+                                            android:layout_marginStart="2dp"
+                                            android:contentDescription="脚本引擎说明"
+                                            android:src="@drawable/ic_info_24" />
+                                    </LinearLayout>
 
                                     <TextView
                                         android:id="@+id/scriptStatusBadge"
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
+                                        style="@style/AuroraStatusBadge"
                                         android:background="@drawable/status_pill_warn"
-                                        android:paddingHorizontal="8dp"
-                                        android:paddingVertical="3dp"
                                         android:text="未编写"
-                                        android:textColor="@color/aurora_amber"
-                                        android:textSize="11sp"
-                                        android:textStyle="bold" />
+                                        android:textColor="@color/aurora_amber" />
                                 </LinearLayout>
 
                                 <LinearLayout
@@ -611,7 +597,7 @@
                                     android:foreground="@drawable/rounded_ripple"
                                     android:orientation="vertical"
                                     android:paddingHorizontal="12dp"
-                                    android:paddingVertical="10dp">
+                                    android:paddingVertical="8dp">
 
                                     <TextView
                                         android:id="@+id/scriptPreviewText"
@@ -620,20 +606,12 @@
                                         android:ellipsize="end"
                                         android:fontFamily="monospace"
                                         android:lineSpacingExtra="2.5dp"
-                                        android:maxLines="3"
-                                        android:minLines="3"
+                                        android:maxLines="2"
+                                        android:minLines="2"
                                         android:text="@string/script_empty_preview"
                                         android:textColor="@color/aurora_text_secondary"
                                         android:textSize="11.5sp" />
                                 </LinearLayout>
-
-                                <TextView
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginTop="8dp"
-                                    android:text="当前以脚本为准；脚本内可调用 webhook.send() 复用模板页地址"
-                                    android:textColor="@color/aurora_text_tertiary"
-                                    android:textSize="11.5sp" />
                             </LinearLayout>
                         </FrameLayout>
 
@@ -641,14 +619,14 @@
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
+                            android:layout_marginTop="10dp"
                             android:orientation="horizontal">
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/forwardPrimaryActionButton"
                                 style="@style/AuroraPrimaryButton"
                                 android:layout_width="0dp"
-                                android:layout_height="42dp"
+                                android:layout_height="40dp"
                                 android:layout_marginEnd="10dp"
                                 android:layout_weight="1.1"
                                 android:text="@string/save_remote_api"
@@ -658,7 +636,7 @@
                                 android:id="@+id/sendTestForwardButton"
                                 style="@style/AuroraSecondaryButton"
                                 android:layout_width="0dp"
-                                android:layout_height="42dp"
+                                android:layout_height="40dp"
                                 android:layout_weight="1"
                                 android:text="发送测试转发"
                                 android:textSize="13.5sp" />
@@ -667,9 +645,9 @@
 
                     <Space
                         android:layout_width="match_parent"
-                        android:layout_height="12dp"
+                        android:layout_height="8dp"
                         android:layout_weight="0.35"
-                        android:minHeight="12dp" />
+                        android:minHeight="8dp" />
 
                     <!-- Maintenance -->
                     <TextView
@@ -684,37 +662,22 @@
 
                         <LinearLayout
                             android:id="@+id/openAppSettingsRow"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:foreground="@drawable/rounded_ripple"
-                            android:gravity="center_vertical"
-                            android:minHeight="46dp"
-                            android:orientation="horizontal"
-                            android:paddingHorizontal="16dp"
-                            android:paddingVertical="7dp">
+                            style="@style/AuroraSettingsRow"
+                            android:minHeight="42dp"
+                            android:paddingVertical="8dp">
 
-                            <LinearLayout
-                                android:layout_width="0dp"
+                            <TextView
+                                style="@style/AuroraRowTitle"
+                                android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:orientation="vertical">
+                                android:text="@string/open_app_settings" />
 
-                                <TextView
-                                    style="@style/AuroraRowTitle"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="@string/open_app_settings" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginTop="2dp"
-                                    android:text="@string/open_app_settings_desc"
-                                    android:textColor="@color/aurora_text_tertiary"
-                                    android:textSize="11.5sp" />
-                            </LinearLayout>
+                            <ImageButton
+                                android:id="@+id/appSettingsInfoBtn"
+                                style="@style/AuroraInfoIconButton"
+                                android:layout_marginStart="4dp"
+                                android:contentDescription="系统权限与后台管理说明"
+                                android:src="@drawable/ic_info_24" />
 
                         </LinearLayout>
 
@@ -731,36 +694,37 @@
 
                             <LinearLayout
                                 android:id="@+id/openMiuiQuickRow"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:clickable="true"
-                                android:focusable="true"
-                                android:foreground="@drawable/rounded_ripple"
-                                android:gravity="center_vertical"
+                                style="@style/AuroraSettingsRow"
                                 android:minHeight="42dp"
-                                android:orientation="horizontal"
-                                android:paddingHorizontal="16dp"
-                                android:paddingVertical="7dp">
+                                android:paddingVertical="8dp">
 
-                                <TextView
-                                    style="@style/AuroraRowTitle"
+                                <LinearLayout
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
                                     android:layout_weight="1"
-                                    android:text="@string/miui_notification_sms_label" />
+                                    android:gravity="center_vertical"
+                                    android:orientation="horizontal">
+
+                                    <TextView
+                                        style="@style/AuroraRowTitle"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:text="@string/miui_notification_sms_label" />
+
+                                    <ImageButton
+                                        android:id="@+id/miuiQuickInfoBtn"
+                                        style="@style/AuroraInfoIconButton"
+                                        android:layout_marginStart="2dp"
+                                        android:contentDescription="MIUI 通知类短信说明"
+                                        android:src="@drawable/ic_info_24" />
+                                </LinearLayout>
 
                                 <TextView
                                     android:id="@+id/miuiQuickBadge"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginEnd="6dp"
+                                    style="@style/AuroraStatusBadge"
                                     android:background="@drawable/status_pill_warn"
-                                    android:paddingHorizontal="8dp"
-                                    android:paddingVertical="3dp"
                                     android:text="@string/permission_denied"
-                                    android:textColor="@color/aurora_amber"
-                                    android:textSize="11sp"
-                                    android:textStyle="bold" />
+                                    android:textColor="@color/aurora_amber" />
 
                             </LinearLayout>
                         </LinearLayout>
@@ -927,7 +891,7 @@
                         android:layout_height="46dp"
                         android:layout_weight="1.15"
                         android:enabled="false"
-                        android:text="@string/sms_history_action_none"
+                        android:text="@string/sms_history_forward_none"
                         android:textSize="14.5sp"
                         app:elevation="4dp" />
                 </LinearLayout>
@@ -1099,11 +1063,12 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
-                            android:background="@drawable/pill_glacier"
+                            android:background="@drawable/aurora_version_pill_bg"
+                            android:elevation="0dp"
                             android:fontFamily="monospace"
                             android:fontFeatureSettings="tnum"
-                            android:paddingHorizontal="10dp"
-                            android:paddingVertical="3dp"
+                            android:paddingHorizontal="12dp"
+                            android:paddingVertical="4dp"
                             android:text="v1.2.4"
                             android:textColor="@color/aurora_accent"
                             android:textSize="13sp"
@@ -1121,16 +1086,8 @@
 
                         <LinearLayout
                             android:id="@+id/checkUpdateRow"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:foreground="@drawable/rounded_ripple"
-                            android:gravity="center_vertical"
-                            android:minHeight="50dp"
-                            android:orientation="horizontal"
-                            android:paddingHorizontal="16dp"
-                            android:paddingVertical="10dp">
+                            style="@style/AuroraSettingsRow"
+                            android:minHeight="50dp">
 
                             <TextView
                                 style="@style/AuroraRowTitle"
@@ -1151,8 +1108,7 @@
                                 android:id="@+id/updateStatusBadge"
                                 style="@style/AuroraRowValue"
                                 android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginEnd="6dp" />
+                                android:layout_height="wrap_content" />
 
                         </LinearLayout>
 
@@ -1162,15 +1118,8 @@
 
                         <LinearLayout
                             android:id="@+id/autoCheckUpdateRow"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:foreground="@drawable/rounded_ripple"
-                            android:gravity="center_vertical"
+                            style="@style/AuroraSettingsRow"
                             android:minHeight="50dp"
-                            android:orientation="horizontal"
-                            android:paddingHorizontal="16dp"
                             android:paddingVertical="8dp">
 
                             <TextView
@@ -1195,15 +1144,8 @@
 
                         <LinearLayout
                             android:id="@+id/hapticsRow"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:foreground="@drawable/rounded_ripple"
-                            android:gravity="center_vertical"
+                            style="@style/AuroraSettingsRow"
                             android:minHeight="50dp"
-                            android:orientation="horizontal"
-                            android:paddingHorizontal="16dp"
                             android:paddingVertical="8dp">
 
                             <TextView
@@ -1263,16 +1205,7 @@
 
                         <LinearLayout
                             android:id="@+id/permReceiveSmsRow"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:foreground="@drawable/rounded_ripple"
-                            android:gravity="center_vertical"
-                            android:minHeight="48dp"
-                            android:orientation="horizontal"
-                            android:paddingHorizontal="16dp"
-                            android:paddingVertical="10dp">
+                            style="@style/AuroraSettingsRow">
 
                             <TextView
                                 style="@style/AuroraRowTitle"
@@ -1283,15 +1216,10 @@
 
                             <TextView
                                 android:id="@+id/permReceiveSmsBadge"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
+                                style="@style/AuroraStatusBadge"
                                 android:background="@drawable/pill_emerald"
-                                android:paddingHorizontal="9dp"
-                                android:paddingVertical="3dp"
                                 android:text="@string/permission_granted"
-                                android:textColor="@color/aurora_emerald"
-                                android:textSize="11.5sp"
-                                android:textStyle="bold" />
+                                android:textColor="@color/aurora_emerald" />
                         </LinearLayout>
 
                         <View
@@ -1300,16 +1228,7 @@
 
                         <LinearLayout
                             android:id="@+id/permReadSmsRow"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:foreground="@drawable/rounded_ripple"
-                            android:gravity="center_vertical"
-                            android:minHeight="48dp"
-                            android:orientation="horizontal"
-                            android:paddingHorizontal="16dp"
-                            android:paddingVertical="10dp">
+                            style="@style/AuroraSettingsRow">
 
                             <TextView
                                 style="@style/AuroraRowTitle"
@@ -1320,15 +1239,10 @@
 
                             <TextView
                                 android:id="@+id/permReadSmsBadge"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
+                                style="@style/AuroraStatusBadge"
                                 android:background="@drawable/pill_emerald"
-                                android:paddingHorizontal="9dp"
-                                android:paddingVertical="3dp"
                                 android:text="@string/permission_granted"
-                                android:textColor="@color/aurora_emerald"
-                                android:textSize="11.5sp"
-                                android:textStyle="bold" />
+                                android:textColor="@color/aurora_emerald" />
                         </LinearLayout>
 
                         <LinearLayout
@@ -1344,16 +1258,7 @@
 
                             <LinearLayout
                                 android:id="@+id/permNotificationsClickRow"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:clickable="true"
-                                android:focusable="true"
-                                android:foreground="@drawable/rounded_ripple"
-                                android:gravity="center_vertical"
-                                android:minHeight="48dp"
-                                android:orientation="horizontal"
-                                android:paddingHorizontal="16dp"
-                                android:paddingVertical="10dp">
+                                style="@style/AuroraSettingsRow">
 
                                 <TextView
                                     style="@style/AuroraRowTitle"
@@ -1364,15 +1269,10 @@
 
                                 <TextView
                                     android:id="@+id/permNotificationsBadge"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
+                                    style="@style/AuroraStatusBadge"
                                     android:background="@drawable/pill_emerald"
-                                    android:paddingHorizontal="9dp"
-                                    android:paddingVertical="3dp"
                                     android:text="@string/permission_granted"
-                                    android:textColor="@color/aurora_emerald"
-                                    android:textSize="11.5sp"
-                                    android:textStyle="bold" />
+                                    android:textColor="@color/aurora_emerald" />
                             </LinearLayout>
                         </LinearLayout>
 
@@ -1389,36 +1289,35 @@
 
                             <LinearLayout
                                 android:id="@+id/openMiuiRow"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:clickable="true"
-                                android:focusable="true"
-                                android:foreground="@drawable/rounded_ripple"
-                                android:gravity="center_vertical"
-                                android:minHeight="48dp"
-                                android:orientation="horizontal"
-                                android:paddingHorizontal="16dp"
-                                android:paddingVertical="10dp">
+                                style="@style/AuroraSettingsRow">
 
-                                <TextView
-                                    style="@style/AuroraRowTitle"
+                                <LinearLayout
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
                                     android:layout_weight="1"
-                                    android:text="@string/miui_notification_sms_label" />
+                                    android:gravity="center_vertical"
+                                    android:orientation="horizontal">
+
+                                    <TextView
+                                        style="@style/AuroraRowTitle"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:text="@string/miui_notification_sms_label" />
+
+                                    <ImageButton
+                                        android:id="@+id/miuiAboutInfoBtn"
+                                        style="@style/AuroraInfoIconButton"
+                                        android:layout_marginStart="2dp"
+                                        android:contentDescription="MIUI 通知类短信说明"
+                                        android:src="@drawable/ic_info_24" />
+                                </LinearLayout>
 
                                 <TextView
                                     android:id="@+id/miuiNotificationSmsValue"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginEnd="6dp"
+                                    style="@style/AuroraStatusBadge"
                                     android:background="@drawable/status_pill_warn"
-                                    android:paddingHorizontal="9dp"
-                                    android:paddingVertical="3dp"
                                     android:text="@string/permission_denied"
-                                    android:textColor="@color/aurora_amber"
-                                    android:textSize="11.5sp"
-                                    android:textStyle="bold" />
+                                    android:textColor="@color/aurora_amber" />
 
                             </LinearLayout>
                         </LinearLayout>
@@ -1436,36 +1335,35 @@
 
                         <LinearLayout
                             android:id="@+id/batteryOptRow"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:foreground="@drawable/rounded_ripple"
-                            android:gravity="center_vertical"
-                            android:minHeight="48dp"
-                            android:orientation="horizontal"
-                            android:paddingHorizontal="16dp"
-                            android:paddingVertical="10dp">
+                            style="@style/AuroraSettingsRow">
 
-                            <TextView
-                                style="@style/AuroraRowTitle"
+                            <LinearLayout
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="忽略电池优化 (Doze 白名单)" />
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <TextView
+                                    style="@style/AuroraRowTitle"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="忽略电池优化" />
+
+                                <ImageButton
+                                    android:id="@+id/batteryOptInfoBtn"
+                                    style="@style/AuroraInfoIconButton"
+                                    android:layout_marginStart="2dp"
+                                    android:contentDescription="忽略电池优化说明"
+                                    android:src="@drawable/ic_info_24" />
+                            </LinearLayout>
 
                             <TextView
                                 android:id="@+id/batteryOptBadge"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginEnd="6dp"
+                                style="@style/AuroraStatusBadge"
                                 android:background="@drawable/status_pill_warn"
-                                android:paddingHorizontal="9dp"
-                                android:paddingVertical="3dp"
                                 android:text="未加白"
-                                android:textColor="@color/aurora_amber"
-                                android:textSize="11.5sp"
-                                android:textStyle="bold" />
+                                android:textColor="@color/aurora_amber" />
 
                         </LinearLayout>
 
@@ -1475,29 +1373,33 @@
 
                         <LinearLayout
                             android:id="@+id/autoStartRow"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:foreground="@drawable/rounded_ripple"
-                            android:gravity="center_vertical"
-                            android:minHeight="48dp"
-                            android:orientation="horizontal"
-                            android:paddingHorizontal="16dp"
-                            android:paddingVertical="10dp">
+                            style="@style/AuroraSettingsRow">
 
-                            <TextView
-                                style="@style/AuroraRowTitle"
+                            <LinearLayout
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="自启动与后台省电策略" />
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <TextView
+                                    style="@style/AuroraRowTitle"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="自启动与后台省电策略" />
+
+                                <ImageButton
+                                    android:id="@+id/autoStartInfoBtn"
+                                    style="@style/AuroraInfoIconButton"
+                                    android:layout_marginStart="2dp"
+                                    android:contentDescription="自启动与后台省电策略说明"
+                                    android:src="@drawable/ic_info_24" />
+                            </LinearLayout>
 
                             <TextView
                                 style="@style/AuroraRowValue"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginEnd="6dp"
                                 android:text="去设置" />
 
                         </LinearLayout>
@@ -1516,16 +1418,7 @@
 
                         <LinearLayout
                             android:id="@+id/githubRow"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:foreground="@drawable/rounded_ripple"
-                            android:gravity="center_vertical"
-                            android:minHeight="48dp"
-                            android:orientation="horizontal"
-                            android:paddingHorizontal="16dp"
-                            android:paddingVertical="10dp">
+                            style="@style/AuroraSettingsRow">
 
                             <TextView
                                 style="@style/AuroraRowTitle"
@@ -1538,7 +1431,6 @@
                                 style="@style/AuroraRowValue"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginEnd="6dp"
                                 android:text="123zpc/SMS-SENDER"
                                 android:textColor="@color/aurora_accent" />
 

@@ -1,66 +1,67 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 深色模式：深 slate 底 + 提亮的蓝/绿/琥珀/红，与浅色版同名，夜间自动切换 -->
-    <color name="aurora_canvas">#0F172A</color>
-    <color name="aurora_canvas_top">#111C33</color>
-    <color name="aurora_glass">#B31E293B</color>
-    <color name="aurora_glass_solid">#1E293B</color>
-    <color name="aurora_glass_selected">#26334D</color>
-    <color name="aurora_glass_border">#26FFFFFF</color>
-    <color name="aurora_glass_border_strong">#40FFFFFF</color>
-    <color name="aurora_divider">#1FFFFFFF</color>
+    <!-- 深色模式：OLED 纯黑中性体系，与浅色版键名严格对称 -->
+    <color name="aurora_canvas">#000000</color>
+    <color name="aurora_canvas_top">#08080A</color>
+    <color name="aurora_glass">#CC141416</color>
+    <color name="aurora_glass_solid">#141416</color>
+    <color name="aurora_glass_selected">#1A2233</color>
+    <color name="aurora_glass_border">#1AFFFFFF</color>
+    <color name="aurora_glass_border_strong">#2EFFFFFF</color>
+    <color name="aurora_divider">#14FFFFFF</color>
     <color name="aurora_ripple">#2460A5FA</color>
-    <color name="aurora_dialog_surface">#F51E293B</color>
+    <color name="aurora_dialog_surface">#F5161618</color>
 
     <!-- Unified surface hierarchy -->
-    <color name="aurora_input_well">#141E30</color>
+    <color name="aurora_input_well">#0D0D0F</color>
     <color name="aurora_dialog_box">@color/aurora_input_well</color>
-    <color name="aurora_segmented_canvas_track">#172236</color>
-    <color name="aurora_segmented_card_track">#141E30</color>
-    <color name="aurora_switch_track_off">#475569</color>
+    <color name="aurora_segmented_canvas_track">#121214</color>
+    <color name="aurora_segmented_card_track">#0D0D0F</color>
+    <color name="aurora_switch_track_off">#3A3A3C</color>
 
-    <color name="aurora_text_primary">#F1F5F9</color>
-    <color name="aurora_text_secondary">#94A3B8</color>
-    <color name="aurora_text_tertiary">#64748B</color>
-    <color name="aurora_chevron">#64748B</color>
-    <color name="aurora_nav_inactive">#94A3B8</color>
+    <color name="aurora_text_primary">#F5F5F7</color>
+    <color name="aurora_text_secondary">#A1A1AA</color>
+    <color name="aurora_text_tertiary">#71717A</color>
+    <color name="aurora_chevron">#71717A</color>
+    <color name="aurora_nav_inactive">#A1A1AA</color>
 
     <color name="aurora_accent">#3B82F6</color>
     <color name="aurora_accent_dark">#93C5FD</color>
-    <color name="aurora_accent_bg">#1C2F57</color>
+    <color name="aurora_accent_bg">#262563EB</color>
     <color name="aurora_accent_border">#553B82F6</color>
     <color name="aurora_emerald">#34D399</color>
-    <color name="aurora_emerald_bg">#123327</color>
+    <color name="aurora_emerald_bg">#2410B981</color>
     <color name="aurora_amber">#FBBF24</color>
-    <color name="aurora_amber_bg">#3A2B12</color>
+    <color name="aurora_amber_bg">#24F59E0B</color>
     <color name="aurora_rose">#FB7185</color>
-    <color name="aurora_rose_bg">#3B1A24</color>
+    <color name="aurora_rose_bg">#24FB7185</color>
     <color name="aurora_indigo">#818CF8</color>
 
     <!-- Primary CTA pill -->
     <color name="aurora_cta_bg">#2563EB</color>
     <color name="aurora_cta_text">#FFFFFF</color>
 
-    <!-- Console surface (dark slate) -->
-    <color name="console_bg">#0B1220</color>
-    <color name="console_text">#E2E8F0</color>
-    <color name="console_muted">#94A3B8</color>
+    <!-- Console surface (OLED neutral dark) -->
+    <color name="console_bg">#0B0B0D</color>
+    <color name="console_text">#E4E4E7</color>
+    <color name="console_muted">#A1A1AA</color>
 
     <!-- Syntax highlighting tokens -->
     <color name="aurora_code_keyword">#C084FC</color>
     <color name="aurora_code_string">#34D399</color>
-    <color name="aurora_code_comment">#64748B</color>
+    <color name="aurora_code_comment">#71717A</color>
     <color name="aurora_code_builtin">#60A5FA</color>
     <color name="aurora_code_number">#FBBF24</color>
 
     <!-- Liquid glass tab bar tint -->
-    <color name="liquid_glass_tab_tint">#4D141E33</color>
+    <color name="liquid_glass_tab_tint">#66141416</color>
 
     <!-- Segmented control -->
     <color name="segmented_track_bg_color">@color/aurora_segmented_card_track</color>
-    <color name="segmented_active_bg_color">#2B3A55</color>
+    <color name="segmented_active_bg_color">#262629</color>
 
     <!-- Charts -->
-    <color name="chart_track">#1E293B</color>
-    <color name="chart_baseline">#26FFFFFF</color>
+    <color name="chart_track">#222225</color>
+    <color name="chart_baseline">#1AFFFFFF</color>
+    <color name="aurora_card_shadow">#40000000</color>
 </resources>

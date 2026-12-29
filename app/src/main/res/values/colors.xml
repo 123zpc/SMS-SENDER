@@ -63,4 +63,5 @@
     <!-- Charts -->
     <color name="chart_track">#E2E8F0</color>
     <color name="chart_baseline">#140F172A</color>
+    <color name="aurora_card_shadow">#140F172A</color>
 </resources>

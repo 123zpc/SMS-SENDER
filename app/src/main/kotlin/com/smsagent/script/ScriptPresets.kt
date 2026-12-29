@@ -336,7 +336,7 @@ object ScriptPresets {
                         ScriptDocMember("sms.body", "String", "短信完整正文。"),
                         ScriptDocMember("sms.timestamp", "Number", "接收时间戳（毫秒）。"),
                         ScriptDocMember("sms.time", "String", "格式化时间（yyyy-MM-dd HH:mm:ss）。"),
-                        ScriptDocMember("sms.source", "String", "触发来源：Broadcast / Notification / ContentObserver / Manual / RetryWorker / SCRIPT_TEST。"),
+                        ScriptDocMember("sms.source", "String", "触发来源：Broadcast / ContentObserver / Manual / RetryWorker / SCRIPT_TEST。"),
                     ),
                 ),
                 ScriptDocSection(

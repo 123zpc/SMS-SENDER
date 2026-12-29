@@ -47,6 +47,7 @@ import com.smsagent.keepalive.KeepAliveService
 import com.smsagent.sms.IncomingSms
 import com.smsagent.sms.SmsInboxHelper
 import com.smsagent.state.AgentStateStore
+import com.smsagent.ui.AuroraBadges
 import com.smsagent.ui.AuroraDialogs
 import com.smsagent.ui.AuroraSegmentedControl
 import com.smsagent.ui.Haptics
@@ -124,9 +125,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var retryFailedBar: View
     private lateinit var retryFailedText: TextView
     private lateinit var retryFailedButton: TextView
+    private lateinit var forwardConfigInfoBtn: ImageButton
     private lateinit var forwardModeSegmented: AuroraSegmentedControl
     private lateinit var webhookTemplatePanel: View
     private lateinit var customScriptPanel: View
+    private lateinit var scriptEngineInfoBtn: ImageButton
     private lateinit var scriptStatusBadge: TextView
     private lateinit var scriptPreviewCard: View
     private lateinit var scriptPreviewText: TextView
@@ -135,8 +138,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var forwardPrimaryActionButton: MaterialButton
     private lateinit var sendTestForwardButton: MaterialButton
     private lateinit var openAppSettingsRow: View
+    private lateinit var appSettingsInfoBtn: ImageButton
     private lateinit var miuiQuickRow: View
     private lateinit var openMiuiQuickRow: View
+    private lateinit var miuiQuickInfoBtn: ImageButton
     private lateinit var miuiQuickBadge: TextView
 
     // Tab 1: History
@@ -183,10 +188,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var permNotificationsClickRow: View
     private lateinit var permNotificationsBadge: TextView
     private lateinit var batteryOptRow: View
+    private lateinit var batteryOptInfoBtn: ImageButton
     private lateinit var batteryOptBadge: TextView
     private lateinit var autoStartRow: View
+    private lateinit var autoStartInfoBtn: ImageButton
     private lateinit var miuiSmsPermissionCard: View
     private lateinit var openMiuiRow: View
+    private lateinit var miuiAboutInfoBtn: ImageButton
     private lateinit var miuiNotificationSmsValue: TextView
     private lateinit var appVersionText: TextView
     private lateinit var checkUpdateRow: View
@@ -379,9 +387,11 @@ class MainActivity : AppCompatActivity() {
         retryFailedBar = findViewById(R.id.retryFailedBar)
         retryFailedText = findViewById(R.id.retryFailedText)
         retryFailedButton = findViewById(R.id.retryFailedButton)
+        forwardConfigInfoBtn = findViewById(R.id.forwardConfigInfoBtn)
         forwardModeSegmented = findViewById(R.id.forwardModeSegmented)
         webhookTemplatePanel = findViewById(R.id.webhookTemplatePanel)
         customScriptPanel = findViewById(R.id.customScriptPanel)
+        scriptEngineInfoBtn = findViewById(R.id.scriptEngineInfoBtn)
         scriptStatusBadge = findViewById(R.id.scriptStatusBadge)
         scriptPreviewCard = findViewById(R.id.scriptPreviewCard)
         scriptPreviewText = findViewById(R.id.scriptPreviewText)
@@ -390,8 +400,10 @@ class MainActivity : AppCompatActivity() {
         forwardPrimaryActionButton = findViewById(R.id.forwardPrimaryActionButton)
         sendTestForwardButton = findViewById(R.id.sendTestForwardButton)
         openAppSettingsRow = findViewById(R.id.openAppSettingsRow)
+        appSettingsInfoBtn = findViewById(R.id.appSettingsInfoBtn)
         miuiQuickRow = findViewById(R.id.miuiQuickRow)
         openMiuiQuickRow = findViewById(R.id.openMiuiQuickRow)
+        miuiQuickInfoBtn = findViewById(R.id.miuiQuickInfoBtn)
         miuiQuickBadge = findViewById(R.id.miuiQuickBadge)
 
         // History
@@ -430,10 +442,13 @@ class MainActivity : AppCompatActivity() {
         permNotificationsClickRow = findViewById(R.id.permNotificationsClickRow)
         permNotificationsBadge = findViewById(R.id.permNotificationsBadge)
         batteryOptRow = findViewById(R.id.batteryOptRow)
+        batteryOptInfoBtn = findViewById(R.id.batteryOptInfoBtn)
         batteryOptBadge = findViewById(R.id.batteryOptBadge)
         autoStartRow = findViewById(R.id.autoStartRow)
+        autoStartInfoBtn = findViewById(R.id.autoStartInfoBtn)
         miuiSmsPermissionCard = findViewById(R.id.miuiSmsPermissionCard)
         openMiuiRow = findViewById(R.id.openMiuiRow)
+        miuiAboutInfoBtn = findViewById(R.id.miuiAboutInfoBtn)
         miuiNotificationSmsValue = findViewById(R.id.miuiNotificationSmsValue)
         appVersionText = findViewById(R.id.appVersionText)
         checkUpdateRow = findViewById(R.id.checkUpdateRow)
@@ -501,6 +516,23 @@ class MainActivity : AppCompatActivity() {
         }
         retryFailedButton.setOnClickListener { retryFailedMessagesNow() }
         openAppSettingsRow.setOnClickListener { Haptics.tick(this); openAppSettings() }
+
+        AuroraDialogs.bindInfoButton(forwardConfigInfoBtn, "转发配置说明") {
+            "• Webhook 模板：填入接收地址并保存，点击下方变量（{title} / {sender} / {body} / {time}）可插入到光标位置。\n" +
+                "• 自定义脚本：使用 JavaScript 解析、过滤短信并自定义请求。\n" +
+                "• 两种模式以当前切换的标签为准；切换到自定义脚本后，脚本内仍可调用 webhook.send() 复用已保存的 Webhook 模板地址。"
+        }
+        AuroraDialogs.bindInfoButton(scriptEngineInfoBtn, "JavaScript 脚本引擎") {
+            "• 当前以自定义脚本为准，优先级高于 Webhook 模板。\n" +
+                "• 可在脚本内自由提取内容、忽略短信、调用 http.post() / http.get()，或通过 webhook.send() 复用模板页保存的地址。\n" +
+                "• 当前仅支持接收短信触发，暂不支持读取其他应用通知。"
+        }
+        AuroraDialogs.bindInfoButton(appSettingsInfoBtn, "系统权限与后台管理") {
+            "跳转至系统应用详情页，可用于手动管理短信权限、通知权限、自启动以及后台省电策略，降低被系统回收的概率。"
+        }
+        val miuiInfoMessage =
+            "小米 / MIUI / HyperOS 设备默认会拦截验证码、服务提醒等通知类短信，需开启「通知类短信」权限后才能完整接收并自动转发。"
+        AuroraDialogs.bindInfoButton(miuiQuickInfoBtn, "通知类短信（MIUI）") { miuiInfoMessage }
 
         statusPill.setOnClickListener {
             Haptics.tick(this)
@@ -599,19 +631,15 @@ class MainActivity : AppCompatActivity() {
 
         val script = AgentStateStore.getCustomScript(this).trim()
         if (script.isEmpty()) {
-            scriptStatusBadge.text = "未编写"
-            scriptStatusBadge.setTextColor(getColor(R.color.aurora_amber))
-            scriptStatusBadge.setBackgroundResource(R.drawable.status_pill_warn)
+            AuroraBadges.apply(scriptStatusBadge, "未编写", AuroraBadges.Tone.WARN)
             scriptPreviewText.text = getString(R.string.script_empty_preview)
             scriptPreviewText.setTextColor(getColor(R.color.aurora_text_tertiary))
         } else {
             val lineCount = script.count { it == '\n' } + 1
-            scriptStatusBadge.text = "已就绪 · $lineCount 行"
-            scriptStatusBadge.setTextColor(getColor(R.color.aurora_emerald))
-            scriptStatusBadge.setBackgroundResource(R.drawable.pill_emerald)
+            AuroraBadges.apply(scriptStatusBadge, "已就绪 · $lineCount 行", AuroraBadges.Tone.SUCCESS)
             scriptPreviewText.text = script.lineSequence()
                 .filter { it.isNotBlank() }
-                .take(3)
+                .take(2)
                 .joinToString("\n")
                 .ifBlank { script }
             scriptPreviewText.setTextColor(getColor(R.color.aurora_text_secondary))
@@ -747,7 +775,7 @@ class MainActivity : AppCompatActivity() {
         }
         ignoreSelectedButton.setOnClickListener { toggleIgnoreSelectedSms() }
         forwardSelectedButton.setOnClickListener { Haptics.tick(this); forwardSelectedSms() }
-        MotionUtils.attachPressSpring(selectAllTextButton, pressedScale = 0.95f)
+        MotionUtils.attachPressSpring(selectAllTextButton, pressedScale = 0.94f)
         MotionUtils.attachPressSpring(refreshHistoryButton, pressedScale = 0.92f)
         MotionUtils.attachPressSpring(smsSearchClearBtn, pressedScale = 0.94f)
         MotionUtils.attachPressSpring(requestSmsPermissionButton, pressedScale = 0.96f)
@@ -921,6 +949,15 @@ class MainActivity : AppCompatActivity() {
         autoStartRow.setOnClickListener {
             Haptics.tick(this)
             BatteryOptimizationHelper.openRomAutoStartSettings(this)
+        }
+        AuroraDialogs.bindInfoButton(miuiAboutInfoBtn, "通知类短信（MIUI）") {
+            "小米 / MIUI / HyperOS 设备默认会拦截验证码、服务提醒等通知类短信，需开启「通知类短信」权限后才能完整接收并自动转发。"
+        }
+        AuroraDialogs.bindInfoButton(batteryOptInfoBtn, "忽略电池优化") {
+            "将本应用加入系统 Doze 省电白名单，防止息屏或长时间待机后系统暂停后台短信监听与转发。"
+        }
+        AuroraDialogs.bindInfoButton(autoStartInfoBtn, "自启动与后台省电策略") {
+            "跳转至系统自启动或后台省电管理页面，建议允许自启动并设为「无限制」，确保重启和内存清理后仍能稳定监听短信。"
         }
         MotionUtils.attachPressSpring(batteryOptRow, pressedScale = 0.988f)
         MotionUtils.attachPressSpring(autoStartRow, pressedScale = 0.988f)
@@ -1249,13 +1286,9 @@ class MainActivity : AppCompatActivity() {
         }
         val ignoringBattery = BatteryOptimizationHelper.isIgnoringBatteryOptimizations(this)
         if (ignoringBattery) {
-            batteryOptBadge.text = "已加白"
-            batteryOptBadge.setTextColor(getColor(R.color.aurora_emerald))
-            batteryOptBadge.setBackgroundResource(R.drawable.pill_emerald)
+            AuroraBadges.apply(batteryOptBadge, "已加白", AuroraBadges.Tone.SUCCESS)
         } else {
-            batteryOptBadge.text = "未加白"
-            batteryOptBadge.setTextColor(getColor(R.color.aurora_amber))
-            batteryOptBadge.setBackgroundResource(R.drawable.status_pill_warn)
+            AuroraBadges.apply(batteryOptBadge, "未加白", AuroraBadges.Tone.WARN)
         }
         if (MiuiPermissionHelper.isMiuiDevice()) {
             val granted = MiuiPermissionHelper.hasNotificationSmsPermission(this)
@@ -1267,33 +1300,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyPermissionBadge(badge: TextView, granted: Boolean) {
         if (granted) {
-            badge.text = getString(R.string.permission_granted)
-            badge.setTextColor(getColor(R.color.aurora_emerald))
-            badge.setBackgroundResource(R.drawable.pill_emerald)
+            AuroraBadges.apply(badge, getString(R.string.permission_granted), AuroraBadges.Tone.SUCCESS)
         } else {
-            badge.text = getString(R.string.permission_denied)
-            badge.setTextColor(getColor(R.color.aurora_rose))
-            badge.setBackgroundResource(R.drawable.pill_rose)
+            AuroraBadges.apply(badge, getString(R.string.permission_denied), AuroraBadges.Tone.DANGER)
         }
     }
 
     private fun applyMiuiBadge(badge: TextView, granted: Boolean?) {
         when (granted) {
-            true -> {
-                badge.text = getString(R.string.permission_granted)
-                badge.setTextColor(getColor(R.color.aurora_emerald))
-                badge.setBackgroundResource(R.drawable.pill_emerald)
-            }
-            false -> {
-                badge.text = getString(R.string.permission_denied)
-                badge.setTextColor(getColor(R.color.aurora_amber))
-                badge.setBackgroundResource(R.drawable.status_pill_warn)
-            }
-            null -> {
-                badge.text = getString(R.string.permission_unknown)
-                badge.setTextColor(getColor(R.color.aurora_text_secondary))
-                badge.setBackgroundResource(R.drawable.segmented_track_bg)
-            }
+            true -> AuroraBadges.apply(badge, getString(R.string.permission_granted), AuroraBadges.Tone.SUCCESS)
+            false -> AuroraBadges.apply(badge, getString(R.string.permission_denied), AuroraBadges.Tone.WARN)
+            null -> AuroraBadges.apply(badge, getString(R.string.permission_unknown), AuroraBadges.Tone.NEUTRAL)
         }
     }
 
@@ -1760,22 +1777,41 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateForwardButtonState(selectedCount: Int) {
         if (selectedCount > 0) {
-            ignoreSelectedButton.visibility = View.VISIBLE
             val allSelectedIgnored = historyAdapter.getSelectedItems().let {
                 it.isNotEmpty() && it.all { item -> item.isIgnored }
             }
-            ignoreSelectedButton.text = getString(
-                if (allSelectedIgnored) R.string.sms_history_unignore_selected
-                else R.string.sms_history_ignore_selected,
-                selectedCount,
-            )
+            when {
+                currentFilter == FILTER_UNFORWARDED -> {
+                    ignoreSelectedButton.visibility = View.VISIBLE
+                    ignoreSelectedButton.text = getString(
+                        R.string.sms_history_ignore_selected,
+                        selectedCount,
+                    )
+                }
+                currentFilter == FILTER_ALL && allSelectedIgnored -> {
+                    ignoreSelectedButton.visibility = View.VISIBLE
+                    ignoreSelectedButton.text = getString(
+                        R.string.sms_history_unignore_selected,
+                        selectedCount,
+                    )
+                }
+                else -> {
+                    ignoreSelectedButton.visibility = View.GONE
+                }
+            }
             forwardSelectedButton.isEnabled = true
             forwardSelectedButton.text = getString(R.string.sms_history_forward_selected, selectedCount)
             forwardSelectedButton.setTextColor(getColor(R.color.aurora_cta_text))
         } else {
             ignoreSelectedButton.visibility = View.GONE
             forwardSelectedButton.isEnabled = false
-            forwardSelectedButton.text = getString(R.string.sms_history_action_none)
+            forwardSelectedButton.text = getString(
+                if (currentFilter == FILTER_UNFORWARDED) {
+                    R.string.sms_history_action_none
+                } else {
+                    R.string.sms_history_forward_none
+                },
+            )
             forwardSelectedButton.setTextColor(getColor(R.color.aurora_text_secondary))
         }
 
@@ -1790,6 +1826,7 @@ class MainActivity : AppCompatActivity() {
         if (selected.isEmpty()) return
 
         val allSelectedIgnored = selected.all { it.isIgnored }
+        if (!allSelectedIgnored && currentFilter != FILTER_UNFORWARDED) return
         if (allSelectedIgnored) {
             val ids = selected.map { it.id }
             val idSet = ids.toSet()

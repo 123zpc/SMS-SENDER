@@ -259,14 +259,14 @@ class AppleLiquidGlassTabBar @JvmOverloads constructor(
             blurAmount = 0.12f
             saturation = 155f
             dispersionStrength = 0.16f
-            setGlassTint(Color.parseColor("#141E33"), 0.30f)
+            setGlassTint(Color.parseColor("#141416"), 0.36f)
             elevation = dpF(12f)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 outlineAmbientShadowColor = Color.parseColor("#55000000")
                 outlineSpotShadowColor = Color.parseColor("#70000000")
             }
             selectedColor = Color.parseColor("#60A5FA")
-            unselectedColor = 0xB8E2E8F0.toInt()
+            unselectedColor = 0xB8E4E4E7.toInt()
         }
 
         droplet.apply {

@@ -6,9 +6,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.CheckBox
 import android.widget.TextView
-import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.smsagent.data.SmsForwardStatus
+import com.smsagent.ui.AuroraBadges
 import com.smsagent.ui.Haptics
 import com.smsagent.ui.MotionUtils
 import com.smsagent.ui.SelectableTextDialog
@@ -71,34 +71,14 @@ class SmsHistoryAdapter(
 
         // 状态只显示成功 / 失败 / 忽略转发 / 未转发；点状态再看具体原因。
         when (item.forwardStatus) {
-            SmsForwardStatus.SENT -> {
-                holder.forwardBadge.text = "成功"
-                holder.forwardBadge.setTextColor(
-                    ContextCompat.getColor(context, R.color.aurora_emerald),
-                )
-                holder.forwardBadge.setBackgroundResource(R.drawable.pill_emerald)
-            }
-            SmsForwardStatus.FAILED -> {
-                holder.forwardBadge.text = "失败"
-                holder.forwardBadge.setTextColor(
-                    ContextCompat.getColor(context, R.color.aurora_rose),
-                )
-                holder.forwardBadge.setBackgroundResource(R.drawable.status_pill_error)
-            }
-            SmsForwardStatus.SKIPPED -> {
-                holder.forwardBadge.text = "忽略转发"
-                holder.forwardBadge.setTextColor(
-                    ContextCompat.getColor(context, R.color.aurora_amber),
-                )
-                holder.forwardBadge.setBackgroundResource(R.drawable.status_pill_warn)
-            }
-            else -> {
-                holder.forwardBadge.text = "未转发"
-                holder.forwardBadge.setTextColor(
-                    ContextCompat.getColor(context, R.color.aurora_text_secondary),
-                )
-                holder.forwardBadge.setBackgroundResource(R.drawable.segmented_track_bg)
-            }
+            SmsForwardStatus.SENT ->
+                AuroraBadges.apply(holder.forwardBadge, "成功", AuroraBadges.Tone.SUCCESS)
+            SmsForwardStatus.FAILED ->
+                AuroraBadges.apply(holder.forwardBadge, "失败", AuroraBadges.Tone.DANGER)
+            SmsForwardStatus.SKIPPED ->
+                AuroraBadges.apply(holder.forwardBadge, "忽略转发", AuroraBadges.Tone.WARN)
+            else ->
+                AuroraBadges.apply(holder.forwardBadge, "未转发", AuroraBadges.Tone.NEUTRAL)
         }
         holder.detailText.text = when (item.forwardStatus) {
             SmsForwardStatus.FAILED ->

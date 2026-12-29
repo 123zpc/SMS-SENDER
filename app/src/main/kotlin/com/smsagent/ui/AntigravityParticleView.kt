@@ -24,13 +24,13 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * Refined Apple/VisionOS-inspired luminous aurora particle field (zero per-frame alloc).
- * - 48 curated depth particles across 3 tiers: soft radial bokeh orbs, glowing micro-motes,
- *   and foreground starlight sparks with delicate velocity-aligned trails.
- * - Theme-aware pastel palette on light canvas and luminous midnight starlight in dark mode.
- * - Cohesive flow-field drift, smooth readability attenuation behind mid-screen form cards,
- *   gentle pointer repulsion with proximity glow boost, feathered radial tap waves,
- *   and low-pass accelerometer parallax registered only while resumed.
+ * Crisp minimalist ambient particle field (zero per-frame alloc).
+ * - 36 subtle micro-particles: 26 crisp pinpoint dots (0.9–1.9dp) + 10 delicate starlight glints
+ *   (1.3–2.2dp) with ultra-fine 4-point cross sparkles and gentle velocity-aligned tails.
+ * - Zero tap ripple rings, zero large bokeh blobs, zero hazy halos on light mode; only a tight
+ *   1.6x micro-glint on starlight sparks in dark mode.
+ * - Smooth flow-field drift, mid-screen readability attenuation, gentle pointer/tap breeze
+ *   repulsion, and low-pass accelerometer parallax registered only while resumed.
  */
 class AntigravityParticleView @JvmOverloads constructor(
     context: Context,
@@ -39,7 +39,7 @@ class AntigravityParticleView @JvmOverloads constructor(
 ) : View(context, attrs, defStyleAttr), SensorEventListener {
 
     private class Particle(
-        val kind: Int,
+        val isStar: Boolean,
         var xNorm: Float,
         var yNorm: Float,
         val depth: Float,
@@ -58,145 +58,90 @@ class AntigravityParticleView @JvmOverloads constructor(
         var glowBoost: Float = 0f,
     )
 
-    private class TapWave(
-        var active: Boolean = false,
-        var cx: Float = 0f,
-        var cy: Float = 0f,
-        var progress: Float = 0f,
-        var maxRadius: Float = 0f,
-        var peakAlpha: Float = 0f,
-    )
-
     private val density = resources.displayMetrics.density
     private val isNightMode: Boolean =
         (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
 
-    private val repulsionRadiusPx = 140f * density
-    private val repulsionStrength = 480f * density
+    private val repulsionRadiusPx = 128f * density
+    private val repulsionStrength = 420f * density
     private val springK = 14f
     private val damping = 0.86f
-    private val parallaxMaxPx = 18f * density
+    private val parallaxMaxPx = 14f * density
 
     private val palette = if (isNightMode) {
         intArrayOf(
-            Color.parseColor("#60A5FA"),
-            Color.parseColor("#38BDF8"),
-            Color.parseColor("#818CF8"),
-            Color.parseColor("#C4B5FD"),
-            Color.parseColor("#E0F2FE"),
+            Color.parseColor("#93C5FD"), // crisp ice blue
+            Color.parseColor("#CBD5E1"), // silver starlight
+            Color.parseColor("#A5B4FC"), // pale indigo
+            Color.parseColor("#E4E4E7"), // pure neutral glint
         )
     } else {
         intArrayOf(
+            Color.parseColor("#3B82F6"), // crisp blue
+            Color.parseColor("#6366F1"), // subtle indigo
+            Color.parseColor("#0EA5E9"), // clear sky
             Color.parseColor("#60A5FA"), // glacier blue
-            Color.parseColor("#818CF8"), // soft periwinkle
-            Color.parseColor("#38BDF8"), // crystal sky
-            Color.parseColor("#93C5FD"), // ice mist
-            Color.parseColor("#A5B4FC"), // pale lavender
         )
     }
 
-    private val haloShaders: Array<RadialGradient> = Array(palette.size) { i ->
+    // Tight micro-glint shaders used exclusively on starlight specks in dark mode
+    private val darkGlintShaders: Array<RadialGradient> = Array(palette.size) { i ->
         val c = palette[i]
         RadialGradient(
             0f,
             0f,
             1f,
-            intArrayOf(withAlpha(c, 255), withAlpha(c, 107), withAlpha(c, 0)),
-            floatArrayOf(0f, 0.45f, 1f),
+            intArrayOf(withAlpha(c, 180), withAlpha(c, 0)),
+            floatArrayOf(0f, 1f),
             Shader.TileMode.CLAMP,
         )
     }
-
-    private val tapWaveColor = Color.parseColor(if (isNightMode) "#93C5FD" else "#3B82F6")
-    private val tapWaveShader = RadialGradient(
-        0f,
-        0f,
-        1f,
-        intArrayOf(
-            withAlpha(tapWaveColor, 0),
-            withAlpha(tapWaveColor, 0),
-            withAlpha(tapWaveColor, 255),
-            withAlpha(tapWaveColor, 0),
-        ),
-        floatArrayOf(0f, 0.58f, 0.85f, 1f),
-        Shader.TileMode.CLAMP,
-    )
-
     private val shaderMatrix = Matrix()
 
     private val particles: Array<Particle> = Array(PARTICLE_COUNT) { idx ->
-        val rng = Random(202612 + idx * 53)
-        val kind = when {
-            idx < BOKEH_COUNT -> KIND_BOKEH
-            idx < BOKEH_COUNT + MOTE_COUNT -> KIND_MOTE
-            else -> KIND_SPARK
-        }
+        val rng = Random(202612 + idx * 59)
+        val isStar = idx >= DOT_COUNT
 
         val depth: Float
         val radiusDp: Float
         val speedNorm: Float
         val baseAlpha: Float
-        val initialY: Float
         val swayDp: Float
 
-        when (kind) {
-            KIND_BOKEH -> {
-                depth = 0.25f + rng.nextFloat() * 0.25f
-                radiusDp = 16f + rng.nextFloat() * 16f
-                speedNorm = 0.004f + rng.nextFloat() * 0.005f
-                baseAlpha = if (isNightMode) {
-                    0.10f + rng.nextFloat() * 0.08f
-                } else {
-                    0.06f + rng.nextFloat() * 0.06f
-                }
-                initialY = if (idx % 2 == 0) {
-                    0.02f + rng.nextFloat() * 0.32f
-                } else {
-                    0.78f + rng.nextFloat() * 0.20f
-                }
-                swayDp = 6f + rng.nextFloat() * 10f
+        if (!isStar) {
+            depth = 0.35f + rng.nextFloat() * 0.45f
+            radiusDp = 0.9f + rng.nextFloat() * 1.0f
+            speedNorm = 0.007f + rng.nextFloat() * 0.011f
+            baseAlpha = if (isNightMode) {
+                0.24f + rng.nextFloat() * 0.24f
+            } else {
+                0.13f + rng.nextFloat() * 0.14f
             }
-            KIND_MOTE -> {
-                depth = 0.45f + rng.nextFloat() * 0.40f
-                radiusDp = 1.1f + rng.nextFloat() * 1.1f
-                speedNorm = 0.008f + rng.nextFloat() * 0.012f
-                baseAlpha = if (isNightMode) {
-                    0.26f + rng.nextFloat() * 0.24f
-                } else {
-                    0.16f + rng.nextFloat() * 0.16f
-                }
-                val bucket = rng.nextFloat()
-                initialY = when {
-                    bucket < 0.45f -> 0.02f + rng.nextFloat() * 0.33f
-                    bucket < 0.70f -> 0.35f + rng.nextFloat() * 0.41f
-                    else -> 0.76f + rng.nextFloat() * 0.22f
-                }
-                swayDp = (5f + rng.nextFloat() * 9f) * depth
+            swayDp = (4f + rng.nextFloat() * 8f) * depth
+        } else {
+            depth = 0.72f + rng.nextFloat() * 0.28f
+            radiusDp = 1.3f + rng.nextFloat() * 0.9f
+            speedNorm = 0.010f + rng.nextFloat() * 0.013f
+            baseAlpha = if (isNightMode) {
+                0.38f + rng.nextFloat() * 0.28f
+            } else {
+                0.18f + rng.nextFloat() * 0.16f
             }
-            else -> {
-                depth = 0.75f + rng.nextFloat() * 0.25f
-                radiusDp = 1.1f + rng.nextFloat() * 0.65f
-                speedNorm = 0.011f + rng.nextFloat() * 0.015f
-                baseAlpha = if (isNightMode) {
-                    0.32f + rng.nextFloat() * 0.26f
-                } else {
-                    0.20f + rng.nextFloat() * 0.18f
-                }
-                val bucket = rng.nextFloat()
-                initialY = when {
-                    bucket < 0.45f -> 0.02f + rng.nextFloat() * 0.33f
-                    bucket < 0.70f -> 0.35f + rng.nextFloat() * 0.41f
-                    else -> 0.76f + rng.nextFloat() * 0.22f
-                }
-                swayDp = (6f + rng.nextFloat() * 11f) * depth
-            }
+            swayDp = (5f + rng.nextFloat() * 10f) * depth
+        }
+
+        val bucket = rng.nextFloat()
+        val initialY = when {
+            bucket < 0.44f -> 0.02f + rng.nextFloat() * 0.30f
+            bucket < 0.68f -> 0.32f + rng.nextFloat() * 0.44f
+            else -> 0.76f + rng.nextFloat() * 0.22f
         }
 
         val colorIndex = idx % palette.size
         val color = palette[colorIndex]
         Particle(
-            kind = kind,
+            isStar = isStar,
             xNorm = rng.nextFloat(),
             yNorm = initialY.coerceIn(0f, 1f),
             depth = depth,
@@ -207,22 +152,15 @@ class AntigravityParticleView @JvmOverloads constructor(
             baseAlpha = baseAlpha,
             colorIndex = colorIndex,
             color = color,
-            glintColor = blendTowardWhite(color, if (isNightMode) 0.80f else 0.68f),
+            glintColor = blendTowardWhite(color, if (isNightMode) 0.78f else 0.55f),
         )
     }
 
-    private val tapWaves: Array<TapWave> = Array(MAX_WAVES) { TapWave() }
-    private var waveCursor = 0
-
-    private val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val glintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val corePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-    private val tailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val fineLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
-    }
-    private val wavePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-        shader = tapWaveShader
     }
 
     private var elapsedSec: Float = 0f
@@ -294,23 +232,14 @@ class AntigravityParticleView @JvmOverloads constructor(
     }
 
     /**
-     * Spawns a soft feathered radial light wave and gentle outward breeze at the tap point.
+     * Applies a gentle outward breeze impulse to nearby specks without drawing any ripple ring.
      */
     fun onTap(x: Float, y: Float) {
         if (!MotionUtils.isAnimationEnabled()) return
-        val wave = tapWaves[waveCursor]
-        waveCursor = (waveCursor + 1) % MAX_WAVES
-        wave.active = true
-        wave.cx = x
-        wave.cy = y
-        wave.progress = 0f
-        wave.maxRadius = 140f * density
-        wave.peakAlpha = if (isNightMode) 0.30f else 0.22f
-
         val w = width.toFloat()
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
-        val pulseRadius = 155f * density
+        val pulseRadius = 140f * density
         for (i in particles.indices) {
             val p = particles[i]
             val sway = computeFlowSway(p)
@@ -321,10 +250,10 @@ class AntigravityParticleView @JvmOverloads constructor(
             val dist = hypot(dx.toDouble(), dy.toDouble()).toFloat()
             if (dist > 0.5f && dist < pulseRadius) {
                 val falloff = 1f - dist / pulseRadius
-                val impulse = falloff * 185f * density * (0.6f + 0.4f * p.depth)
+                val impulse = falloff * 170f * density * (0.6f + 0.4f * p.depth)
                 p.velX += (dx / dist) * impulse
                 p.velY += (dy / dist) * impulse
-                p.glowBoost = max(p.glowBoost, falloff)
+                p.glowBoost = max(p.glowBoost, falloff * 0.8f)
             }
         }
     }
@@ -363,7 +292,7 @@ class AntigravityParticleView @JvmOverloads constructor(
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
     private fun computeFlowSway(p: Particle): Float =
-        sin((p.yNorm * 3.1f + elapsedSec * 0.35f + p.phase * 0.35f).toDouble()).toFloat() * p.swayAmpPx
+        sin((p.yNorm * 3.1f + elapsedSec * 0.34f + p.phase * 0.35f).toDouble()).toFloat() * p.swayAmpPx
 
     private fun smoothstep01(t: Float): Float {
         val c = t.coerceIn(0f, 1f)
@@ -388,23 +317,14 @@ class AntigravityParticleView @JvmOverloads constructor(
         tiltX += (tiltTargetX - tiltX) * tiltLerp
         tiltY += (tiltTargetY - tiltY) * tiltLerp
 
-        for (i in tapWaves.indices) {
-            val wave = tapWaves[i]
-            if (!wave.active) continue
-            wave.progress += dt / WAVE_DURATION_SEC
-            if (wave.progress >= 1f) {
-                wave.active = false
-            }
-        }
-
         for (i in particles.indices) {
             val p = particles[i]
 
-            p.glowBoost = (p.glowBoost - dt * 2.2f).coerceAtLeast(0f)
+            p.glowBoost = (p.glowBoost - dt * 2.4f).coerceAtLeast(0f)
 
             p.yNorm -= p.speedNormPerSec * dt
-            if (p.yNorm < -0.06f) {
-                p.yNorm = 1.06f
+            if (p.yNorm < -0.05f) {
+                p.yNorm = 1.05f
                 p.offsetX = 0f
                 p.offsetY = 0f
                 p.velX = 0f
@@ -427,7 +347,7 @@ class AntigravityParticleView @JvmOverloads constructor(
                     val force = falloff * falloff * repulsionStrength * (0.6f + 0.4f * p.depth) * dt
                     p.velX += (dx / dist) * force
                     p.velY += (dy / dist) * force
-                    p.glowBoost = max(p.glowBoost, falloff * 0.9f)
+                    p.glowBoost = max(p.glowBoost, falloff * 0.7f)
                 }
             }
 
@@ -447,27 +367,10 @@ class AntigravityParticleView @JvmOverloads constructor(
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
 
-        // Soft feathered radial light waves on tap
-        for (i in tapWaves.indices) {
-            val wave = tapWaves[i]
-            if (!wave.active) continue
-            val t = wave.progress.coerceIn(0f, 1f)
-            val inv = 1f - t
-            val radius = wave.maxRadius * (1f - inv * inv * inv)
-            val alphaInt = (255f * wave.peakAlpha * inv * inv).toInt().coerceIn(0, 255)
-            if (alphaInt > 2 && radius > 1f) {
-                shaderMatrix.reset()
-                shaderMatrix.setScale(radius, radius)
-                shaderMatrix.postTranslate(wave.cx, wave.cy)
-                tapWaveShader.setLocalMatrix(shaderMatrix)
-                wavePaint.alpha = alphaInt
-                canvas.drawCircle(wave.cx, wave.cy, radius, wavePaint)
-            }
-        }
-
-        val minTailPx = 4f * density
-        val maxTailPx = 15f * density
-        val tailSpeedRef = 180f * density
+        val minTailPx = 3f * density
+        val maxTailPx = 11f * density
+        val tailSpeedRef = 190f * density
+        val sparkStrokePx = (0.85f * density).coerceAtLeast(1f)
 
         for (i in particles.indices) {
             val p = particles[i]
@@ -481,108 +384,78 @@ class AntigravityParticleView @JvmOverloads constructor(
                 else -> 1f
             }
 
-            // Smooth continuous readability attenuation behind dense mid-screen form cards
-            val yMask = 1f - smoothstep01(abs(p.yNorm - 0.57f) / 0.25f)
+            // Soft readability attenuation behind mid-screen cards
+            val yMask = 1f - smoothstep01(abs(p.yNorm - 0.56f) / 0.25f)
             val xMask = 1f - smoothstep01(abs(p.xNorm - 0.50f) / 0.44f)
-            val readabilityFactor = 1f - 0.58f * yMask * xMask
+            val readabilityFactor = 1f - 0.62f * yMask * xMask
 
-            val shimmer = 0.88f + 0.12f * sin((elapsedSec * 1.15f + p.phase * 1.4f).toDouble()).toFloat()
+            val shimmer = 0.84f + 0.16f * sin((elapsedSec * 1.4f + p.phase * 1.5f).toDouble()).toFloat()
             val effectiveAlpha =
-                ((p.baseAlpha + 0.35f * p.glowBoost) * edgeFade * readabilityFactor * shimmer)
+                ((p.baseAlpha + 0.28f * p.glowBoost) * edgeFade * readabilityFactor * shimmer)
                     .coerceIn(0f, 1f)
-            val coreAlphaInt = (255f * effectiveAlpha).toInt()
-            if (coreAlphaInt <= 2) continue
+            val alphaInt = (255f * effectiveAlpha).toInt()
+            if (alphaInt <= 2) continue
 
-            val haloScale = 1f + 0.25f * p.glowBoost
-
-            when (p.kind) {
-                KIND_BOKEH -> {
-                    val haloRadius = p.radiusPx * haloScale
-                    drawHalo(canvas, drawX, drawY, haloRadius, p.colorIndex, coreAlphaInt)
+            if (!p.isStar) {
+                corePaint.color = p.color
+                corePaint.alpha = alphaInt
+                canvas.drawCircle(drawX, drawY, p.radiusPx, corePaint)
+            } else {
+                val driftVy = -p.speedNormPerSec * h
+                val tvx = p.velX
+                val tvy = p.velY + driftVy
+                val speedMag = hypot(tvx.toDouble(), tvy.toDouble()).toFloat()
+                val tailAlpha = (alphaInt * 0.28f).toInt()
+                if (tailAlpha > 2) {
+                    val ux: Float
+                    val uy: Float
+                    if (speedMag > 0.5f) {
+                        ux = tvx / speedMag
+                        uy = tvy / speedMag
+                    } else {
+                        ux = 0f
+                        uy = -1f
+                    }
+                    val tailLen = (minTailPx + (speedMag / tailSpeedRef) * (maxTailPx - minTailPx))
+                        .coerceIn(minTailPx, maxTailPx)
+                    fineLinePaint.color = p.color
+                    fineLinePaint.strokeWidth = sparkStrokePx
+                    fineLinePaint.alpha = tailAlpha
+                    canvas.drawLine(
+                        drawX - ux * tailLen,
+                        drawY - uy * tailLen,
+                        drawX,
+                        drawY,
+                        fineLinePaint,
+                    )
                 }
-                KIND_MOTE -> {
-                    val haloRadius = p.radiusPx * 3.6f * haloScale
-                    val haloAlpha = (coreAlphaInt * 0.42f).toInt()
-                    if (haloAlpha > 1) {
-                        drawHalo(canvas, drawX, drawY, haloRadius, p.colorIndex, haloAlpha)
-                    }
-                    corePaint.color = p.color
-                    corePaint.alpha = coreAlphaInt
-                    canvas.drawCircle(drawX, drawY, p.radiusPx, corePaint)
 
-                    val glintAlpha = (coreAlphaInt * 0.55f).toInt()
-                    if (glintAlpha > 2) {
-                        corePaint.color = p.glintColor
-                        corePaint.alpha = glintAlpha
-                        canvas.drawCircle(drawX, drawY, p.radiusPx * 0.45f, corePaint)
-                    }
+                // Tight micro-glint only in dark mode so light canvas stays completely crisp
+                if (isNightMode) {
+                    val glintRadius = p.radiusPx * 1.6f
+                    val shader = darkGlintShaders[p.colorIndex]
+                    shaderMatrix.reset()
+                    shaderMatrix.setScale(glintRadius, glintRadius)
+                    shaderMatrix.postTranslate(drawX, drawY)
+                    shader.setLocalMatrix(shaderMatrix)
+                    glintPaint.shader = shader
+                    glintPaint.alpha = (alphaInt * 0.55f).toInt()
+                    canvas.drawCircle(drawX, drawY, glintRadius, glintPaint)
                 }
-                else -> {
-                    val driftVy = -p.speedNormPerSec * h
-                    val tvx = p.velX
-                    val tvy = p.velY + driftVy
-                    val speedMag = hypot(tvx.toDouble(), tvy.toDouble()).toFloat()
-                    val tailAlpha = (coreAlphaInt * 0.26f).toInt()
-                    if (tailAlpha > 1) {
-                        val ux: Float
-                        val uy: Float
-                        if (speedMag > 0.5f) {
-                            ux = tvx / speedMag
-                            uy = tvy / speedMag
-                        } else {
-                            ux = 0f
-                            uy = -1f
-                        }
-                        val tailLen = (minTailPx + (speedMag / tailSpeedRef) * (maxTailPx - minTailPx))
-                            .coerceIn(minTailPx, maxTailPx)
-                        tailPaint.color = p.color
-                        tailPaint.strokeWidth = p.radiusPx * 1.1f
-                        tailPaint.alpha = tailAlpha
-                        canvas.drawLine(
-                            drawX - ux * tailLen,
-                            drawY - uy * tailLen,
-                            drawX,
-                            drawY,
-                            tailPaint,
-                        )
-                    }
 
-                    val haloRadius = p.radiusPx * 3.2f * haloScale
-                    val haloAlpha = (coreAlphaInt * 0.45f).toInt()
-                    if (haloAlpha > 1) {
-                        drawHalo(canvas, drawX, drawY, haloRadius, p.colorIndex, haloAlpha)
-                    }
-                    corePaint.color = p.color
-                    corePaint.alpha = coreAlphaInt
-                    canvas.drawCircle(drawX, drawY, p.radiusPx, corePaint)
+                // Crisp 4-point cross sparkle
+                val arm = p.radiusPx * (1.8f + 0.4f * shimmer)
+                fineLinePaint.color = p.glintColor
+                fineLinePaint.strokeWidth = sparkStrokePx
+                fineLinePaint.alpha = (alphaInt * 0.85f).toInt()
+                canvas.drawLine(drawX - arm, drawY, drawX + arm, drawY, fineLinePaint)
+                canvas.drawLine(drawX, drawY - arm, drawX, drawY + arm, fineLinePaint)
 
-                    val glintAlpha = (coreAlphaInt * 0.65f).toInt()
-                    if (glintAlpha > 2) {
-                        corePaint.color = p.glintColor
-                        corePaint.alpha = glintAlpha
-                        canvas.drawCircle(drawX, drawY, p.radiusPx * 0.45f, corePaint)
-                    }
-                }
+                corePaint.color = p.color
+                corePaint.alpha = alphaInt
+                canvas.drawCircle(drawX, drawY, p.radiusPx * 0.65f, corePaint)
             }
         }
-    }
-
-    private fun drawHalo(
-        canvas: Canvas,
-        cx: Float,
-        cy: Float,
-        radius: Float,
-        colorIndex: Int,
-        alphaInt: Int,
-    ) {
-        val shader = haloShaders[colorIndex]
-        shaderMatrix.reset()
-        shaderMatrix.setScale(radius, radius)
-        shaderMatrix.postTranslate(cx, cy)
-        shader.setLocalMatrix(shaderMatrix)
-        haloPaint.shader = shader
-        haloPaint.alpha = alphaInt
-        canvas.drawCircle(cx, cy, radius, haloPaint)
     }
 
     override fun onWindowVisibilityChanged(visibility: Int) {
@@ -603,17 +476,9 @@ class AntigravityParticleView @JvmOverloads constructor(
     }
 
     private companion object {
-        private const val KIND_BOKEH = 0
-        private const val KIND_MOTE = 1
-        private const val KIND_SPARK = 2
-
-        private const val BOKEH_COUNT = 10
-        private const val MOTE_COUNT = 24
-        private const val SPARK_COUNT = 14
-        private const val PARTICLE_COUNT = BOKEH_COUNT + MOTE_COUNT + SPARK_COUNT
-
-        private const val MAX_WAVES = 3
-        private const val WAVE_DURATION_SEC = 0.62f
+        private const val DOT_COUNT = 26
+        private const val STAR_COUNT = 10
+        private const val PARTICLE_COUNT = DOT_COUNT + STAR_COUNT
 
         private fun withAlpha(color: Int, alpha: Int): Int =
             Color.argb(alpha.coerceIn(0, 255), Color.red(color), Color.green(color), Color.blue(color))

@@ -20,6 +20,7 @@ import com.smsagent.sms.SmsInboxHelper
 import com.smsagent.state.AgentStateStore
 import com.smsagent.state.EventLogStore
 import com.smsagent.state.LogCodes
+import com.smsagent.ui.AuroraBadges
 import com.smsagent.ui.AuroraDialogs
 import com.smsagent.ui.Haptics
 import com.smsagent.ui.MotionUtils
@@ -37,10 +38,11 @@ class ScriptEditorActivity : AppCompatActivity() {
     private lateinit var presetButton: TextView
     private lateinit var docButton: TextView
     private lateinit var saveButton: TextView
+    private lateinit var scriptCodeInfoBtn: ImageButton
     private lateinit var metricsText: TextView
     private lateinit var clearButton: TextView
     private lateinit var codeInput: EditText
-    private lateinit var webhookHintText: TextView
+    private lateinit var scriptTestInfoBtn: ImageButton
     private lateinit var testBadge: TextView
     private lateinit var testSenderInput: EditText
     private lateinit var testBodyInput: EditText
@@ -71,10 +73,11 @@ class ScriptEditorActivity : AppCompatActivity() {
         presetButton = findViewById(R.id.scriptPresetButton)
         docButton = findViewById(R.id.scriptDocButton)
         saveButton = findViewById(R.id.scriptSaveButton)
+        scriptCodeInfoBtn = findViewById(R.id.scriptCodeInfoBtn)
         metricsText = findViewById(R.id.scriptMetricsText)
         clearButton = findViewById(R.id.scriptClearButton)
         codeInput = findViewById(R.id.scriptCodeInput)
-        webhookHintText = findViewById(R.id.scriptWebhookHintText)
+        scriptTestInfoBtn = findViewById(R.id.scriptTestInfoBtn)
         testBadge = findViewById(R.id.scriptTestBadge)
         testSenderInput = findViewById(R.id.scriptTestSenderInput)
         testBodyInput = findViewById(R.id.scriptTestBodyInput)
@@ -97,16 +100,6 @@ class ScriptEditorActivity : AppCompatActivity() {
         testSenderInput.setText(AgentStateStore.getScriptTestSender(this))
         testBodyInput.setText(AgentStateStore.getScriptTestBody(this))
         updateMetrics(savedSnapshot)
-        updateWebhookHint()
-    }
-
-    private fun updateWebhookHint() {
-        val hasWebhook = AgentStateStore.getRemoteApiTemplate(this).isNotBlank()
-        webhookHintText.text = if (hasWebhook) {
-            "已检测到 Webhook 模板，可在脚本中直接调用 webhook.send() 复用；也可点「模板」或「文档」查看示例。"
-        } else {
-            "点击右上角「模板」可预览并载入预设脚本，点击「文档」查看完整 API 与协作方式。"
-        }
     }
 
     private fun bindActions() {
@@ -124,6 +117,23 @@ class ScriptEditorActivity : AppCompatActivity() {
                 context = this,
                 onInsertCode = { snippet -> insertSnippet(snippet) },
             )
+        }
+        AuroraDialogs.bindInfoButton(scriptCodeInfoBtn, "脚本编写说明") {
+            val hasWebhook = AgentStateStore.getRemoteApiTemplate(this).isNotBlank()
+            val webhookLine = if (hasWebhook) {
+                "当前已检测到 Webhook 模板，脚本中可直接调用 webhook.send() 复用模板地址。"
+            } else {
+                "当前尚未配置 Webhook 模板；若需使用 webhook.send()，请先在「配置 → Webhook 模板」中保存地址。"
+            }
+            "• 点击右上角「模板」可预览并载入预设脚本，点击「文档」可查看完整 API 与示例。\n" +
+                "• 自定义脚本模式优先级高于 Webhook 模板，保存后自动切换为脚本转发。\n" +
+                "• $webhookLine\n" +
+                "• 当前仅支持接收短信触发，暂不支持读取其他应用通知。"
+        }
+        AuroraDialogs.bindInfoButton(scriptTestInfoBtn, "调试与运行测试") {
+            "• 模拟运行：拦截所有网络请求，仅在下方输出构造好的请求地址、请求体与 log() 日志，不会真正发送。\n" +
+                "• 真实测试：实际调用脚本中的 Webhook / HTTP 接口，用于验证签名与服务器返回。\n" +
+                "• 测试不会写入正式转发统计，也不会影响真实短信记录。"
         }
         saveButton.setOnClickListener {
             saveScript(finishAfter = false)
@@ -289,9 +299,11 @@ class ScriptEditorActivity : AppCompatActivity() {
         isRunningTest = true
         dryRunButton.isEnabled = false
         liveTestButton.isEnabled = false
-        testBadge.text = if (dryRun) "模拟中…" else "请求中…"
-        testBadge.setTextColor(getColor(R.color.aurora_text_secondary))
-        testBadge.setBackgroundResource(R.drawable.segmented_track_bg)
+        AuroraBadges.apply(
+            testBadge,
+            if (dryRun) "模拟中…" else "请求中…",
+            AuroraBadges.Tone.NEUTRAL,
+        )
         testOutputText.text = if (dryRun) "正在执行模拟运行…" else "正在执行真实测试请求…"
 
         val testSms = IncomingSms.fromRaw(
@@ -320,21 +332,19 @@ class ScriptEditorActivity : AppCompatActivity() {
                 when {
                     result.skipped -> {
                         Haptics.tick(this)
-                        testBadge.text = "已忽略"
-                        testBadge.setTextColor(getColor(R.color.aurora_amber))
-                        testBadge.setBackgroundResource(R.drawable.status_pill_warn)
+                        AuroraBadges.apply(testBadge, "已忽略", AuroraBadges.Tone.WARN)
                     }
                     result.successful -> {
                         Haptics.success(this)
-                        testBadge.text = if (dryRun) "模拟成功" else "测试成功"
-                        testBadge.setTextColor(getColor(R.color.aurora_emerald))
-                        testBadge.setBackgroundResource(R.drawable.pill_emerald)
+                        AuroraBadges.apply(
+                            testBadge,
+                            if (dryRun) "模拟成功" else "测试成功",
+                            AuroraBadges.Tone.SUCCESS,
+                        )
                     }
                     else -> {
                         Haptics.error(this)
-                        testBadge.text = "运行失败"
-                        testBadge.setTextColor(getColor(R.color.aurora_rose))
-                        testBadge.setBackgroundResource(R.drawable.status_pill_error)
+                        AuroraBadges.apply(testBadge, "运行失败", AuroraBadges.Tone.DANGER)
                     }
                 }
                 editorScroll.post { editorScroll.fullScroll(View.FOCUS_DOWN) }

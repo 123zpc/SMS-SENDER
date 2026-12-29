@@ -19,8 +19,9 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Airy pure-white minimalist background: #FFFFFF at top smoothly transitioning to #F6F8FC,
- * with ultra-subtle cool blue/indigo ambient washes drifting slowly to echo the selected tab.
+ * Airy pure-white minimalist background in light mode (#FFFFFF -> #F6F8FC with ultra-subtle
+ * edge ambient washes kept clear of top-center badges), and true OLED neutral black (#000000 ->
+ * #050507, zero blue-gray wash overlay) in dark mode.
  */
 class AuroraBackgroundView @JvmOverloads constructor(
     context: Context,
@@ -30,14 +31,14 @@ class AuroraBackgroundView @JvmOverloads constructor(
 
     private val basePaint = Paint(Paint.DITHER_FLAG)
 
-    // Soft pastel washes on white (very low alpha to keep canvas clean and airy)
+    // Ultra-subtle edge washes for light mode only (never placed behind top-center version badge)
     private val wash1Shader = RadialGradient(
         0f,
         0f,
         1f,
         intArrayOf(
-            Color.parseColor("#183B82F6"),
-            Color.parseColor("#0860A5FA"),
+            Color.parseColor("#093B82F6"),
+            Color.parseColor("#0460A5FA"),
             Color.TRANSPARENT,
         ),
         floatArrayOf(0f, 0.55f, 1f),
@@ -48,8 +49,8 @@ class AuroraBackgroundView @JvmOverloads constructor(
         0f,
         1f,
         intArrayOf(
-            Color.parseColor("#146366F1"),
-            Color.parseColor("#068B5CF6"),
+            Color.parseColor("#076366F1"),
+            Color.parseColor("#038B5CF6"),
             Color.TRANSPARENT,
         ),
         floatArrayOf(0f, 0.55f, 1f),
@@ -60,8 +61,8 @@ class AuroraBackgroundView @JvmOverloads constructor(
         0f,
         1f,
         intArrayOf(
-            Color.parseColor("#1E0EA5E9"),
-            Color.parseColor("#0C3B82F6"),
+            Color.parseColor("#080EA5E9"),
+            Color.parseColor("#043B82F6"),
             Color.TRANSPARENT,
         ),
         floatArrayOf(0f, 0.55f, 1f),
@@ -78,6 +79,9 @@ class AuroraBackgroundView @JvmOverloads constructor(
     private var driftAnimator: ValueAnimator? = null
     private var tabShiftAnimator: ValueAnimator? = null
     private var hostActive: Boolean = false
+    private val nightMode: Boolean =
+        (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
 
     init {
         isClickable = false
@@ -87,26 +91,20 @@ class AuroraBackgroundView @JvmOverloads constructor(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        val isNight = isNightMode()
         basePaint.shader = LinearGradient(
             0f,
             0f,
             0f,
             h.toFloat().coerceAtLeast(1f),
-            Color.parseColor(if (isNight) "#0B1220" else "#FFFFFF"),
-            Color.parseColor(if (isNight) "#0F172A" else "#F6F8FC"),
+            Color.parseColor(if (nightMode) "#000000" else "#FFFFFF"),
+            Color.parseColor(if (nightMode) "#050507" else "#F6F8FC"),
             Shader.TileMode.CLAMP,
         )
     }
 
-    private fun isNightMode(): Boolean {
-        val mask = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-        return mask == Configuration.UI_MODE_NIGHT_YES
-    }
-
     fun startMotion() {
         hostActive = true
-        if (!MotionUtils.isAnimationEnabled()) {
+        if (nightMode || !MotionUtils.isAnimationEnabled()) {
             pauseAnimatorOnly()
             return
         }
@@ -145,9 +143,10 @@ class AuroraBackgroundView @JvmOverloads constructor(
     }
 
     fun setTabFocus(tabIndex: Int, tabCount: Int, animate: Boolean = true) {
+        if (nightMode) return
         val count = tabCount.coerceAtLeast(2)
         val normalized = (tabIndex.toFloat() / (count - 1).toFloat()) - 0.5f
-        val target = normalized * 0.30f
+        val target = normalized * 0.24f
 
         tabShiftAnimator?.cancel()
         if (!animate || !MotionUtils.isAnimationEnabled()) {
@@ -173,6 +172,7 @@ class AuroraBackgroundView @JvmOverloads constructor(
         if (w <= 0f || h <= 0f) return
 
         canvas.drawRect(0f, 0f, w, h, basePaint)
+        if (nightMode) return
 
         val p = phase.toDouble()
         val s1 = sin(p).toFloat()
@@ -180,9 +180,10 @@ class AuroraBackgroundView @JvmOverloads constructor(
         val s2 = sin(p * 1.2 + 2.0).toFloat()
         val c2 = cos(p * 0.8 + 1.1).toFloat()
 
-        drawWash(canvas, wash1Shader, wash1Paint, w * (0.36f + tabShift + s1 * 0.12f), h * (0.08f + c1 * 0.03f), w * 0.85f, h * 0.32f, 0.88f + 0.12f * s1)
-        drawWash(canvas, wash2Shader, wash2Paint, w * (0.78f + tabShift * 0.6f - s2 * 0.12f), h * (0.14f + c2 * 0.035f), w * 0.70f, h * 0.28f, 0.85f + 0.15f * c1)
-        drawWash(canvas, wash3Shader, wash3Paint, w * (0.20f + tabShift * 0.9f + c2 * 0.10f), h * (0.88f - s1 * 0.03f), w * 0.72f, h * 0.24f, 0.82f + 0.18f * s2)
+        // Keep soft edge washes away from top-center header/version pills
+        drawWash(canvas, wash1Shader, wash1Paint, w * (0.04f + tabShift * 0.5f + s1 * 0.05f), h * (0.28f + c1 * 0.04f), w * 0.56f, h * 0.26f, 0.90f + 0.10f * s1)
+        drawWash(canvas, wash2Shader, wash2Paint, w * (0.98f + tabShift * 0.4f - s2 * 0.05f), h * (0.42f + c2 * 0.04f), w * 0.54f, h * 0.28f, 0.88f + 0.12f * c1)
+        drawWash(canvas, wash3Shader, wash3Paint, w * (0.16f + tabShift * 0.6f + c2 * 0.06f), h * (0.94f - s1 * 0.02f), w * 0.60f, h * 0.20f, 0.85f + 0.15f * s2)
     }
 
     private fun drawWash(

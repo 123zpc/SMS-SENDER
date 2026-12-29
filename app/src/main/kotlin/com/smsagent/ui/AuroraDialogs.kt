@@ -3,6 +3,7 @@ package com.smsagent.ui
 import android.content.Context
 import android.graphics.Typeface
 import android.util.TypedValue
+import android.view.View
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
@@ -65,5 +66,25 @@ object AuroraDialogs {
         }
 
         return dialog
+    }
+
+    fun showInfo(context: Context, title: String, message: String) {
+        val dialog = builder(context)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton("知道了") { d, _ ->
+                Haptics.tick(context)
+                d.dismiss()
+            }
+            .show()
+        style(dialog, context)
+    }
+
+    fun bindInfoButton(button: View, title: String, messageProvider: () -> String) {
+        button.setOnClickListener {
+            Haptics.tick(button.context)
+            showInfo(button.context, title, messageProvider())
+        }
+        MotionUtils.attachPressSpring(button, pressedScale = 0.90f)
     }
 }
