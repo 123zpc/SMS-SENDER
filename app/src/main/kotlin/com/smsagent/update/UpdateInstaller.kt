@@ -14,9 +14,11 @@ import android.os.Environment
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.smsagent.R
 import java.io.File
+import java.util.Collections
 
 /**
  * 应用内更新安装：用 DownloadManager 下载 APK，下载完成后弹出系统安装界面。
@@ -34,12 +36,49 @@ object UpdateInstaller {
     private const val CHANNEL_ID = "sms_sender_update"
     private const val CHANNEL_NAME = "应用更新"
 
-    fun downloadAndInstall(context: Context, url: String, fileName: String): Long {
-        val appContext = context.applicationContext
-        val file = File(
-            appContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
+    // 已弹出过安装界面的下载 id：弹框轮询和下载完成接收器都可能触发，只弹一次。
+    private val installFiredIds = Collections.synchronizedSet(mutableSetOf<Long>())
+
+    fun apkFile(context: Context, fileName: String): File {
+        return File(
+            context.applicationContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
             fileName,
         )
+    }
+
+    /** 系统安装界面的 intent（FileProvider URI + 安装类型）。 */
+    fun installIntent(context: Context, file: File): Intent {
+        val appContext = context.applicationContext
+        val uri = FileProvider.getUriForFile(
+            appContext,
+            "${appContext.packageName}.fileprovider",
+            file,
+        )
+        return Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    }
+
+    /** 弹出系统安装界面，返回是否成功调起。 */
+    fun openInstaller(context: Context, file: File): Boolean {
+        return try {
+            context.startActivity(installIntent(context, file))
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun markInstallFired(downloadId: Long) {
+        installFiredIds.add(downloadId)
+    }
+
+    fun isInstallFired(downloadId: Long): Boolean = installFiredIds.contains(downloadId)
+
+    fun downloadAndInstall(context: Context, url: String, fileName: String): Long {
+        val appContext = context.applicationContext
+        val file = apkFile(appContext, fileName)
         if (file.exists()) file.delete()
 
         val request = DownloadManager.Request(Uri.parse(url))
@@ -62,24 +101,16 @@ object UpdateInstaller {
                     appContext.unregisterReceiver(this)
                 } catch (_: Exception) {
                 }
-                val uri = FileProvider.getUriForFile(
-                    appContext,
-                    "${appContext.packageName}.fileprovider",
-                    file,
-                )
-                val install = Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(uri, "application/vnd.android.package-archive")
-                    addFlags(
-                        Intent.FLAG_ACTIVITY_NEW_TASK or
-                            Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                    )
-                }
+                // 弹框轮询已经弹出过安装界面时，不重复弹。
+                if (isInstallFired(downloadId)) return
+                val install = installIntent(appContext, file)
                 var directOk = false
                 try {
                     appContext.startActivity(install)
                     directOk = true
                 } catch (_: Exception) {
                 }
+                if (directOk) markInstallFired(downloadId)
                 // 后台启动被拦截时不抛异常，安装界面直接没了；补一条点按安装的通知兜底。
                 postInstallNotification(appContext, install, downloadId)
                 if (!directOk) {
@@ -152,6 +183,7 @@ object UpdateInstaller {
             )
             val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_sms)
+                .setColor(ContextCompat.getColor(appContext, R.color.aurora_accent))
                 .setContentTitle(appContext.getString(R.string.update_download_complete_title))
                 .setContentText(appContext.getString(R.string.update_download_complete_text))
                 .setContentIntent(pendingIntent)

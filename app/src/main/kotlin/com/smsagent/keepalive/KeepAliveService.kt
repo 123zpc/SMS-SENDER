@@ -13,6 +13,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.util.Log
+import androidx.core.content.ContextCompat
 import com.smsagent.MainActivity
 import com.smsagent.R
 import com.smsagent.observer.SmsObserver
@@ -132,6 +133,9 @@ class KeepAliveService : Service() {
 
         return builder
             .setSmallIcon(R.drawable.ic_stat_sms)
+            // 白色小图标在 MIUI 的浅色通知底上会隐形（白底白字），给它一个品牌蓝底色，
+            // 通知栏/锁屏上就是蓝底白飞机，看得见。
+            .setColor(ContextCompat.getColor(this, R.color.aurora_accent))
             .setContentTitle(getString(R.string.keep_alive_notification_title))
             .setContentText(getString(R.string.keep_alive_notification_text))
             .setContentIntent(pendingIntent)

@@ -1312,7 +1312,17 @@ class MainActivity : AppCompatActivity() {
                     val (downloaded, total, status) = progress
                     when (status) {
                         DownloadManager.STATUS_SUCCESSFUL -> {
-                            // 下载完成：安装由下载完成的接收器弹出，这里只关弹框。
+                            // 下载完成：直接在这里弹出安装界面（前台 Activity 调起，
+                            // 不受后台启动限制）。接收器那边会查标记，不会重复弹。
+                            if (!UpdateInstaller.isInstallFired(downloadId)) {
+                                val apkFile = UpdateInstaller.apkFile(
+                                    this@MainActivity,
+                                    "SMS-SENDER-${info.tagName}.apk",
+                                )
+                                if (UpdateInstaller.openInstaller(this@MainActivity, apkFile)) {
+                                    UpdateInstaller.markInstallFired(downloadId)
+                                }
+                            }
                             dialog.dismiss()
                         }
                         DownloadManager.STATUS_FAILED -> {
