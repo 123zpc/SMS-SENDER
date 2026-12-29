@@ -1,19 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  桌面自适应图标 - 前景层（方案 A：白色极简）。
-  不再自己画飞机：形状读 ic_plane / ic_plane_fold，颜色在这里定
-  （蓝飞机 + 白折痕）。飞机占 56dp、居中，和原来 108 视口里的大小一致。
+  桌面自适应图标 - 前景层（方案 A：白色极简）
+  纯白底上的实心品牌蓝纸飞机，折痕用白色细线表现；去掉原来的三个信号点。
 -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item
-        android:width="56dp"
-        android:height="56dp"
-        android:drawable="@drawable/ic_plane"
-        android:gravity="center"
-        android:tint="#2563EB" />
-    <item
-        android:width="56dp"
-        android:height="56dp"
-        android:drawable="@drawable/ic_plane_fold"
-        android:gravity="center" />
-</layer-list>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 主体纸飞机 - 实心填充 -->
+    <path
+        android:fillColor="#2563EB"
+        android:pathData="M82,26 L26,54 L50,64 L60,82 L82,26 Z" />
+    <!-- 纸飞机折痕线 -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M82,26 L50,64"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="4" />
+</vector>

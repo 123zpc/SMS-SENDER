@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  通知栏专用图标：读 ic_plane，系统按透明通道渲染成白色单色。
-  桌面图标、应用内 Logo 改了飞机形状，这里跟着变。
+  通知栏专用图标：必须是白色单色（白色路径 + 透明背景）。
+  实心纸飞机，小尺寸下比线稿更清晰；与桌面图标同一造型。
 -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item
-        android:width="56dp"
-        android:height="56dp"
-        android:drawable="@drawable/ic_plane"
-        android:gravity="center" />
-</layer-list>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M18.2,5.8 L5.8,12 L11.1,14.2 L13.3,18.2 L18.2,5.8 Z" />
+</vector>

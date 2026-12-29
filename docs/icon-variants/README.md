@@ -11,7 +11,7 @@
   - `app/src/main/res/drawable/ic_launcher_background.xml`
   - `app/src/main/res/drawable/ic_launcher_foreground.xml`
 - 应用内 Logo：蓝渐变底 + 白色实心纸飞机（与桌面图标反相）
-  - 应用内 Logo 已去掉（关于页不再显示 logo），`app_logo.xml` 已删除；桌面图标与通知图标仍读 `ic_plane.xml`。
+  - 应用内 Logo 已去掉（关于页不再显示 logo），`app_logo.xml` 已删除。桌面图标与通知图标改回直接画的矢量（v1.3.5 的 `ic_plane.xml` 单一来源 + layer-list tint 在小米启动器上不渲染，蓝飞机被丢成白色，图标全白，v1.3.7 已 revert）。
 - 通知栏：白色实心纸飞机
   - `app/src/main/res/drawable/ic_stat_sms.xml`
 
