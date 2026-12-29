@@ -12,7 +12,7 @@ object UpdatePreferences {
     private const val KEY_CACHED_BODY = "cached_body"
     private const val KEY_RATE_LIMIT_RESET_AT = "rate_limit_reset_at"
     private const val AUTO_CHECK_INTERVAL_MILLIS = 12 * 60 * 60 * 1000L
-    const val MANUAL_MIN_INTERVAL_MILLIS = 30 * 60 * 60 * 1000L
+    const val MANUAL_MIN_INTERVAL_MILLIS = 30 * 60 * 1000L
 
     fun isAutoCheckEnabled(context: Context): Boolean {
         return prefs(context).getBoolean(KEY_AUTO_CHECK_ENABLED, true)

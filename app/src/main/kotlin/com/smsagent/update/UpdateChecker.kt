@@ -55,15 +55,17 @@ object UpdateChecker {
     fun checkSync(context: Context, currentVersion: String): UpdateCheckResult {
         val cachedBody = UpdatePreferences.getCachedBody(context)
 
-        // 30 分钟内已经成功查过一次：直接用缓存，不再发请求。
+        // 首选跳转检查：不走 API，没有次数限制，手动点也不用等——每次点都真去问一次最新版。
+        // （之前是先查 30 分钟节流，节流一到就直接返回旧缓存，跳转根本没跑；
+        // 再加上节流值错写成 30 小时，等于检查更新永远报已是最新。）
+        checkViaRedirect(context, currentVersion)?.let { return it }
+
+        // 跳转检查拿不到结果时：30 分钟内已经成功查过一次，直接用缓存，不再发请求。
         if (UpdatePreferences.isManualCheckTooSoon(context) && !cachedBody.isNullOrBlank()) {
             return parseReleaseBody(cachedBody, currentVersion)
         }
 
-        // 首选跳转检查：不走 API，没有次数限制，限流问题从根上消失。
-        checkViaRedirect(context, currentVersion)?.let { return it }
-
-        // 跳转检查拿不到结果时，回落到 API 检查（带 ETag 缓存）。
+        // 回落到 API 检查（带 ETag 缓存）。
         return checkViaApi(context, currentVersion, cachedBody)
     }
 
