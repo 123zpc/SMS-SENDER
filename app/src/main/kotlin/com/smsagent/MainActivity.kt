@@ -833,13 +833,16 @@ class MainActivity : AppCompatActivity() {
         val target = when {
             lastKeyboardVisible -> breathingGap
             liquidGlassNavBar.visibility == View.VISIBLE &&
+                tabConfigContainer.visibility == View.VISIBLE &&
                 liquidGlassNavBar.height > 0 &&
                 tabConfigContainer.height > 0 -> {
                 tabConfigContainer.getLocationInWindow(tabLoc)
                 liquidGlassNavBar.getLocationInWindow(navLoc)
                 val tabBottom = tabLoc[1] + tabConfigContainer.height
-                val navTop = navLoc[1]
-                val overlap = (tabBottom - navTop).coerceAtLeast(0)
+                val unscaledNavTop = navLoc[1] +
+                    ((liquidGlassNavBar.scaleY - 1f) * liquidGlassNavBar.height / 2f).toInt() -
+                    liquidGlassNavBar.translationY.toInt()
+                val overlap = (tabBottom - unscaledNavTop).coerceAtLeast(0)
                 overlap + breathingGap
             }
             else -> return
@@ -912,6 +915,7 @@ class MainActivity : AppCompatActivity() {
         when (index) {
             TAB_CONFIG -> {
                 renderConfigState()
+                tabConfigContainer.post { updateConfigBottomPadding() }
                 if (animate) {
                     MotionUtils.staggerReveal(configContentColumn, 32L)
                     sparklineAreaView.animateIn()

@@ -120,6 +120,18 @@ class SparklineAreaView @JvmOverloads constructor(
         }
     }
 
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val desiredHeight = if (suggestedMinimumHeight > 0) {
+            suggestedMinimumHeight
+        } else {
+            (56f * resources.displayMetrics.density).toInt()
+        }
+        setMeasuredDimension(
+            getDefaultSize(suggestedMinimumWidth, widthMeasureSpec),
+            resolveSize(desiredHeight, heightMeasureSpec),
+        )
+    }
+
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         strokePaint.shader = LinearGradient(
