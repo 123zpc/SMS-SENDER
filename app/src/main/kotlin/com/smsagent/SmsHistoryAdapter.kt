@@ -1,21 +1,18 @@
 package com.smsagent
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.CheckBox
 import android.widget.TextView
-import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.smsagent.data.SmsForwardStatus
 import com.smsagent.sms.VerificationCodeExtractor
 import com.smsagent.ui.Haptics
 import com.smsagent.ui.MotionUtils
+import com.smsagent.ui.SelectableTextDialog
 import com.smsagent.util.TimeFormatter
 
 data class SmsHistoryItem(
@@ -144,19 +141,12 @@ class SmsHistoryAdapter(
     }
 
     private fun showFullSmsDialog(context: Context, item: SmsHistoryItem) {
-        val message = TimeFormatter.format(item.timestamp) + "\n\n" + item.body
-        AlertDialog.Builder(context)
-            .setTitle(item.sender.ifBlank { "未知号码" })
-            .setMessage(message)
-            .setPositiveButton(R.string.sms_dialog_close) { dialog, _ -> dialog.dismiss() }
-            .setNeutralButton(R.string.console_copy) { _, _ ->
-                Haptics.tick(context)
-                val clipboard =
-                    context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                clipboard?.setPrimaryClip(ClipData.newPlainText("sms", item.body))
-                Toast.makeText(context, R.string.sms_copied, Toast.LENGTH_SHORT).show()
-            }
-            .show()
+        SelectableTextDialog.show(
+            context,
+            title = item.sender.ifBlank { "未知号码" },
+            subtitle = TimeFormatter.format(item.timestamp),
+            body = item.body,
+        )
     }
 
     override fun getItemCount(): Int = items.size

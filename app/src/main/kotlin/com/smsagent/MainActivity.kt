@@ -57,6 +57,7 @@ import com.smsagent.ui.HourlyBarChartView
 import com.smsagent.ui.MotionUtils
 import com.smsagent.ui.SparklineAreaView
 import com.smsagent.ui.ThemePreferences
+import com.smsagent.ui.SelectableTextDialog
 import com.smsagent.update.UpdateCheckResult
 import com.smsagent.update.UpdateChecker
 import com.smsagent.update.UpdateInfo
@@ -558,26 +559,18 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    /** 最近状态详情弹框：标题是成功 / 失败，正文是具体原因 + 耗时，可复制。 */
+    /** 最近状态详情弹框：标题是成功 / 失败，正文是具体原因 + 耗时，可选中复制。 */
     private fun showLastForwardDetailDialog() {
         val stored = lastForwardRendered
         if (stored.isBlank()) return
         val successful = stored.startsWith("成功")
         val detail = stored.removePrefix("成功：").removePrefix("失败：").trim()
-        AlertDialog.Builder(this)
-            .setTitle(
-                if (successful) R.string.last_forward_success else R.string.last_forward_failed,
-            )
-            .setMessage(detail.ifBlank { stored })
-            .setPositiveButton(R.string.sms_dialog_close) { dialog, _ -> dialog.dismiss() }
-            .setNeutralButton(R.string.console_copy) { _, _ ->
-                Haptics.tick(this)
-                val clipboard =
-                    getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                clipboard?.setPrimaryClip(ClipData.newPlainText("forward", detail))
-                Toast.makeText(this, R.string.sms_copied, Toast.LENGTH_SHORT).show()
-            }
-            .show()
+        SelectableTextDialog.show(
+            this,
+            title = getString(if (successful) R.string.last_forward_success else R.string.last_forward_failed),
+            subtitle = null,
+            body = detail.ifBlank { stored },
+        )
     }
 
     private fun setupHistoryTab() {
@@ -929,12 +922,9 @@ class MainActivity : AppCompatActivity() {
                 todayForwardCount.text = todayCount.toString()
                 successRateValue.text = rateText
                 logChartTotalBadge.text = "$total24h 条"
-                if (total24h > 0) {
-                    sparklineAreaView.visibility = View.VISIBLE
-                    sparklineAreaView.setData(slotList, animate = animateCharts)
-                } else {
-                    sparklineAreaView.visibility = View.GONE
-                }
+                // 趋势图一直显示：没数据时只画淡淡的坐标轴，占着自适应布局撑出来的高度。
+                sparklineAreaView.visibility = View.VISIBLE
+                sparklineAreaView.setData(slotList, animate = animateCharts)
                 hourlyBarChartView.setData(slotList, animate = animateCharts)
                 if (pendingOrFailedTotal > 0) {
                     retryFailedBar.visibility = View.VISIBLE

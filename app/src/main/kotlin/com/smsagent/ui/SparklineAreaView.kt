@@ -131,7 +131,7 @@ class SparklineAreaView @JvmOverloads constructor(
         super.onDraw(canvas)
         val w = width.toFloat()
         val h = height.toFloat()
-        if (w <= 0f || h <= 0f || !hasRealData || dataPoints.size < 2) return
+        if (w <= 0f || h <= 0f) return
 
         val density = resources.displayMetrics.density
         val padTop = 8f * density
@@ -140,8 +140,10 @@ class SparklineAreaView @JvmOverloads constructor(
         val usableW = w - padEnd
         val usableH = h - padTop - padBottom
 
+        // 坐标轴一直画：没数据时只剩淡淡的两条轴线，趋势区看着是一张空图表，而不是一块空白。
         canvas.drawLine(0f, padTop + usableH * 0.5f, w, padTop + usableH * 0.5f, baselinePaint)
         canvas.drawLine(0f, h - padBottom, w, h - padBottom, baselinePaint)
+        if (!hasRealData || dataPoints.size < 2) return
 
         computedPoints.clear()
         val step = usableW / (dataPoints.size - 1)
