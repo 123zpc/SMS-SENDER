@@ -3,18 +3,21 @@ package com.smsagent.worker
 import android.content.Context
 import android.util.Log
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequest
 import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import com.smsagent.keepalive.KeepAliveService
 import com.smsagent.observer.SmsObserver
+import com.smsagent.state.AgentStateStore
 import com.smsagent.state.EventLogStore
 import com.smsagent.state.LogCodes
 import java.util.concurrent.TimeUnit
 
 /**
- * 低功耗周期保活看门狗：每 30 分钟检查并拉起前台服务、补查漏掉的新短信。
+ * 低功耗周期保活看门狗：按需恢复前台服务、补查漏掉的新短信并检查待补发记录。
  */
 class KeepAliveWorker(
     appContext: Context,
@@ -23,15 +26,20 @@ class KeepAliveWorker(
 
     override fun doWork(): Result {
         return try {
-            KeepAliveService.start(applicationContext)
-            val missed = SmsObserver.sweepMissedMessages(applicationContext)
-            if (missed > 0) {
-                EventLogStore.append(
-                    applicationContext,
-                    "监听",
-                    LogCodes.SVC_WATCHDOG_FOUND,
-                    "定时巡检发现 $missed 条遗漏的新短信，已提交转发",
-                )
+            if (!KeepAliveService.isRunning()) {
+                KeepAliveService.start(applicationContext, quietIfRestricted = true)
+            }
+            if (AgentStateStore.isForwardingConfigured(applicationContext)) {
+                val missed = SmsObserver.sweepMissedMessages(applicationContext)
+                if (missed > 0) {
+                    EventLogStore.append(
+                        applicationContext,
+                        "监听",
+                        LogCodes.SVC_WATCHDOG_FOUND,
+                        "定时巡检发现 $missed 条遗漏的新短信，已提交转发",
+                    )
+                }
+                SmsRetryWorker.enqueueIfPending(applicationContext)
             }
             Result.success()
         } catch (throwable: Throwable) {
@@ -49,7 +57,9 @@ class KeepAliveWorker(
     companion object {
         private const val TAG = "KeepAliveWorker"
         private const val UNIQUE_WORK_NAME = "sms_agent_keep_alive_watchdog"
+        private const val RECOVERY_WORK_NAME = "sms_agent_keep_alive_recovery"
         private const val INTERVAL_MINUTES = 30L
+        private const val FLEX_INTERVAL_MINUTES = 10L
 
         fun schedule(context: Context) {
             runCatching {
@@ -57,14 +67,31 @@ class KeepAliveWorker(
                     KeepAliveWorker::class.java,
                     INTERVAL_MINUTES,
                     TimeUnit.MINUTES,
+                    FLEX_INTERVAL_MINUTES,
+                    TimeUnit.MINUTES,
                 ).build()
                 WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
                     UNIQUE_WORK_NAME,
-                    ExistingPeriodicWorkPolicy.KEEP,
+                    ExistingPeriodicWorkPolicy.UPDATE,
                     request,
                 )
             }.onFailure { throwable ->
                 Log.w(TAG, "Schedule keep alive worker failed", throwable)
+            }
+        }
+
+        fun scheduleImmediateRecovery(context: Context, delaySeconds: Long = 2L) {
+            runCatching {
+                val request = OneTimeWorkRequest.Builder(KeepAliveWorker::class.java)
+                    .setInitialDelay(delaySeconds, TimeUnit.SECONDS)
+                    .build()
+                WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
+                    RECOVERY_WORK_NAME,
+                    ExistingWorkPolicy.REPLACE,
+                    request,
+                )
+            }.onFailure { throwable ->
+                Log.w(TAG, "Schedule immediate keep alive recovery failed", throwable)
             }
         }
     }

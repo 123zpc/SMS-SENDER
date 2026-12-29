@@ -27,9 +27,51 @@ object SmsDispatcher {
     private const val DEDUP_WINDOW_MILLIS = 30_000L
     private const val WAKE_LOCK_TIMEOUT_MILLIS = 25_000L
     private const val RETRY_BATCH_SIZE = 50
+    private const val MAX_AUTO_RETRY_ATTEMPTS = 5
+    private const val MAX_AUTO_RETRY_AGE_MILLIS = 24L * 60L * 60L * 1000L
+
+    private val NON_RETRYABLE_LOG_CODES = setOf(
+        LogCodes.ERR_API_UNCONFIGURED,
+        LogCodes.ERR_INVALID_URL,
+        LogCodes.ERR_SCRIPT_EMPTY,
+        LogCodes.ERR_HTTP_AUTH,
+        LogCodes.ERR_HTTP_NOT_FOUND,
+        LogCodes.ERR_HTTP_CLIENT,
+        LogCodes.ERR_SCRIPT_RUNTIME,
+        LogCodes.ERR_SCRIPT_TIMEOUT,
+        LogCodes.ERR_SCRIPT_NO_ACTION,
+        LogCodes.ERR_SCRIPT_BAD_RETURN,
+        LogCodes.ERR_SCRIPT_HTTP_LIMIT,
+        LogCodes.ERR_SCRIPT_BAD_REQUEST,
+        LogCodes.ERR_SCRIPT_STACK_OVERFLOW,
+        LogCodes.ERR_SCRIPT_UNKNOWN,
+    )
+
+    private val STORED_CODE_REGEX = Regex("^\\[([A-Z]\\d{3})]")
 
     private val executor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "sms-dispatcher").apply { isDaemon = false }
+    }
+
+    fun isRetryableLogCode(code: String): Boolean = code !in NON_RETRYABLE_LOG_CODES
+
+    fun isRetryableStoredError(lastError: String?): Boolean {
+        val code = STORED_CODE_REGEX.find(lastError.orEmpty())?.groupValues?.getOrNull(1)
+            ?: return true
+        return isRetryableLogCode(code)
+    }
+
+    fun hasAutoRetryableMessages(context: Context): Boolean {
+        val appContext = context.applicationContext
+        val minReceivedAt = System.currentTimeMillis() - MAX_AUTO_RETRY_AGE_MILLIS
+        return runCatching {
+            SmsAgentDatabase.get(appContext).smsMessageDao().getAutoRetryable(
+                statuses = listOf(SmsForwardStatus.PENDING, SmsForwardStatus.FAILED),
+                maxAttempts = MAX_AUTO_RETRY_ATTEMPTS,
+                minReceivedAtMillis = minReceivedAt,
+                limit = RETRY_BATCH_SIZE,
+            ).any { isRetryableStoredError(it.lastError) }
+        }.getOrDefault(false)
     }
 
     fun dispatch(
@@ -49,7 +91,7 @@ object SmsDispatcher {
                     appContext,
                     "失败",
                     LogCodes.ERR_DISPATCH,
-                    "处理来自 ${sms.sender} 的短信时发生内部异常，未能完成转发",
+                    "处理来自 ${sms.sender} 的消息时发生内部异常，未能完成转发",
                 )
             } finally {
                 onComplete?.invoke()
@@ -57,13 +99,24 @@ object SmsDispatcher {
         }
     }
 
-    fun retryPendingMessages(context: Context): Int {
+    fun retryPendingMessages(context: Context, manual: Boolean = false): Int {
         val appContext = context.applicationContext
         val dao = SmsAgentDatabase.get(appContext).smsMessageDao()
-        val messages = dao.getByStatuses(
-            statuses = listOf(SmsForwardStatus.PENDING, SmsForwardStatus.FAILED),
-            limit = RETRY_BATCH_SIZE,
-        )
+        val statuses = listOf(SmsForwardStatus.PENDING, SmsForwardStatus.FAILED)
+        val messages = if (manual) {
+            dao.getByStatuses(
+                statuses = statuses,
+                limit = RETRY_BATCH_SIZE,
+            )
+        } else {
+            val minReceivedAt = System.currentTimeMillis() - MAX_AUTO_RETRY_AGE_MILLIS
+            dao.getAutoRetryable(
+                statuses = statuses,
+                maxAttempts = MAX_AUTO_RETRY_ATTEMPTS,
+                minReceivedAtMillis = minReceivedAt,
+                limit = RETRY_BATCH_SIZE,
+            ).filter { isRetryableStoredError(it.lastError) }
+        }
         if (messages.isEmpty()) {
             return 0
         }
@@ -77,7 +130,7 @@ object SmsDispatcher {
                 appContext,
                 "补发",
                 LogCodes.RETRY_ATTEMPT,
-                "正在第 ${entity.attemptCount + 1} 次补发来自 ${entity.sender} 的短信",
+                "正在第 ${entity.attemptCount + 1} 次补发来自 ${entity.sender} 的${entityTypeLabel(entity.source)}",
             )
             val result = forwardStoredMessage(
                 context = appContext,
@@ -111,7 +164,7 @@ object SmsDispatcher {
         val db = SmsAgentDatabase.get(context)
         val dao = db.smsMessageDao()
         val currentTimeMillis = System.currentTimeMillis()
-        
+
         AgentStateStore.saveLastTriggerTime(context, sms.receivedAtMillis)
 
         // 1. 如果是来自内容观测者 ContentObserver (带有 systemSmsId)；手动转发直接执行
@@ -144,7 +197,7 @@ object SmsDispatcher {
                         LogCodes.RETRY_UNFINISHED,
                         "检测到来自 ${sms.sender} 的短信此前未送达，正在重新发送",
                     )
-                    forwardStoredMessage(context, dao, existingBySystemId, source, traceId)
+                    forwardStoredMessage(context, dao, existingBySystemId, source, traceId, originalSms = sms)
                     return
                 }
             }
@@ -174,7 +227,7 @@ object SmsDispatcher {
                         "检测到来自 ${sms.sender} 的短信此前未送达，正在重新发送",
                     )
                     val updatedEntity = matchedEntity.copy(systemSmsId = sms.systemSmsId, updatedAtMillis = currentTimeMillis)
-                    forwardStoredMessage(context, dao, updatedEntity, source, traceId)
+                    forwardStoredMessage(context, dao, updatedEntity, source, traceId, originalSms = sms)
                     return
                 }
             }
@@ -184,13 +237,12 @@ object SmsDispatcher {
             return
         }
 
-
-
-        // 3. 如果是广播 (BROADCAST) 做 30s 去重；手动发送 (MANUAL) 直接执行以支持测试与主动重发
+        // 2. 如果是广播 / 应用通知做 30s 去重；手动发送 (MANUAL) 直接执行以支持测试与主动重发
         if (source != SmsSource.MANUAL) {
             val recentMessages = dao.getRecentMessages(currentTimeMillis - DEDUP_WINDOW_MILLIS)
             val matchedEntity = findMatchedMessage(sms, recentMessages)
             if (matchedEntity != null) {
+                val typeLabel = if (sms.isNotification) "应用通知" else "短信"
                 if (matchedEntity.status == SmsForwardStatus.SENT ||
                     matchedEntity.status == SmsForwardStatus.SKIPPED
                 ) {
@@ -198,22 +250,22 @@ object SmsDispatcher {
                         context,
                         "去重",
                         LogCodes.FORWARD_DEDUP,
-                        "来自 ${sms.sender} 的短信刚刚已处理过（${ErrorTranslator.statusLabel(matchedEntity.status)}），跳过重复发送",
+                        "来自 ${sms.sender} 的${typeLabel}刚刚已处理过（${ErrorTranslator.statusLabel(matchedEntity.status)}），跳过重复发送",
                     )
                 } else {
                     EventLogStore.append(
                         context,
                         "补发",
                         LogCodes.RETRY_UNFINISHED,
-                        "检测到来自 ${sms.sender} 的短信此前未送达，正在重新发送",
+                        "检测到来自 ${sms.sender} 的${typeLabel}此前未送达，正在重新发送",
                     )
-                    forwardStoredMessage(context, dao, matchedEntity, source, traceId)
+                    forwardStoredMessage(context, dao, matchedEntity, source, traceId, originalSms = sms)
                 }
                 return
             }
         }
 
-        // 全新短信入库并推送
+        // 全新消息入库并推送
         insertAndForward(context, dao, sms, source, traceId, currentTimeMillis)
     }
 
@@ -223,7 +275,7 @@ object SmsDispatcher {
         sms: IncomingSms,
         source: String,
         traceId: Long,
-        currentTimeMillis: Long
+        currentTimeMillis: Long,
     ) {
         val messageHash = (sms.sender + sms.body).hashCode()
         val entity = SmsMessageEntity(
@@ -246,12 +298,13 @@ object SmsDispatcher {
             entity = storedMessage,
             source = source,
             traceId = traceId,
+            originalSms = sms,
         )
     }
 
     private fun findMatchedMessage(sms: IncomingSms, recentMessages: List<SmsMessageEntity>): SmsMessageEntity? {
         if (recentMessages.isEmpty()) return null
-        
+
         return recentMessages.firstOrNull { msg ->
             // 1. 如果正文忽略空格后完全相同，或同一发件人且较短正文足够长时存在包含关系（避免空串/短词误去重）
             val cleanSmsBody = sms.body.replace("\\s".toRegex(), "").lowercase()
@@ -268,7 +321,7 @@ object SmsDispatcher {
                     return@firstOrNull true
                 }
             }
-            
+
             // 3. 如果发件人相似，且内容高度一致
             if (isSameSender(sms.sender, msg.sender)) {
                 if (Math.abs(cleanSmsBody.length - cleanMsgBody.length) < 20) {
@@ -278,7 +331,7 @@ object SmsDispatcher {
                     }
                 }
             }
-            
+
             false
         }
     }
@@ -291,7 +344,9 @@ object SmsDispatcher {
         return false
     }
 
-
+    private fun entityTypeLabel(source: String): String {
+        return if (source == SmsSource.NOTIFICATION) "应用通知" else "短信"
+    }
 
     private fun forwardStoredMessage(
         context: Context,
@@ -299,20 +354,33 @@ object SmsDispatcher {
         entity: SmsMessageEntity,
         source: String,
         traceId: Long,
+        originalSms: IncomingSms? = null,
     ): BarkForwardResult {
-        val sms = IncomingSms.fromRaw(
-            sender = entity.sender,
-            body = entity.body,
-            receivedAtMillis = entity.receivedAtMillis,
-        )
+        val sms = originalSms ?: if (entity.source == SmsSource.NOTIFICATION) {
+            IncomingSms.fromNotification(
+                appPackage = "",
+                appName = entity.sender,
+                body = entity.body,
+                receivedAtMillis = entity.receivedAtMillis,
+            )
+        } else {
+            IncomingSms.fromRaw(
+                sender = entity.sender,
+                body = entity.body,
+                receivedAtMillis = entity.receivedAtMillis,
+                systemSmsId = entity.systemSmsId,
+            )
+        }
+        val tagLabel = if (sms.isNotification) "通知" else "短信"
+        val nounLabel = if (sms.isNotification) "应用通知" else "短信"
         val useScript = AgentStateStore.isCustomScriptEnabled(context)
         val modeLabel = if (useScript) "自定义脚本" else "Webhook 模板"
         val sourceLabel = ErrorTranslator.sourceLabel(source)
         EventLogStore.append(
             context,
-            "短信",
+            tagLabel,
             LogCodes.SMS_RECEIVED,
-            "收到来自 ${sms.sender} 的短信（$sourceLabel），准备通过 $modeLabel 转发",
+            "收到来自 ${sms.sender} 的${nounLabel}（$sourceLabel），准备通过 $modeLabel 转发",
         )
 
         val result = if (useScript) {
@@ -381,12 +449,14 @@ object SmsDispatcher {
             result.skipped -> result.message
             else -> "[${result.logCode}] ${result.message}"
         }
+        val nextAttemptCount = entity.attemptCount + 1
+        val now = System.currentTimeMillis()
         dao.updateForwardState(
             id = entity.id,
             status = nextStatus,
             lastError = dbError,
             attemptIncrement = 1,
-            updatedAtMillis = System.currentTimeMillis(),
+            updatedAtMillis = now,
         )
 
         AgentStateStore.saveLastForwardResult(context, result.displayText())
@@ -395,23 +465,30 @@ object SmsDispatcher {
                 context,
                 "已忽略",
                 LogCodes.FORWARD_SKIPPED,
-                "来自 ${entity.sender} 的短信已被脚本忽略：${result.message}（耗时 ${result.durationMillis}ms）",
+                "来自 ${entity.sender} 的${nounLabel}已被脚本忽略：${result.message}（耗时 ${result.durationMillis}ms）",
             )
             result.successful -> EventLogStore.append(
                 context,
                 "成功",
                 LogCodes.FORWARD_SUCCESS,
-                "来自 ${entity.sender} 的短信转发成功（$modeLabel，${result.message}，耗时 ${result.durationMillis}ms）",
+                "来自 ${entity.sender} 的${nounLabel}转发成功（$modeLabel，${result.message}，耗时 ${result.durationMillis}ms）",
             )
             else -> EventLogStore.append(
                 context,
                 "失败",
                 result.logCode,
-                "来自 ${entity.sender} 的短信转发失败（$modeLabel，耗时 ${result.durationMillis}ms）：${result.message}",
+                "来自 ${entity.sender} 的${nounLabel}转发失败（$modeLabel，耗时 ${result.durationMillis}ms）：${result.message}",
             )
         }
 
-        if (!result.successful && !result.skipped && AgentStateStore.isForwardingConfigured(context)) {
+        if (
+            !result.successful &&
+            !result.skipped &&
+            isRetryableLogCode(result.logCode) &&
+            nextAttemptCount < MAX_AUTO_RETRY_ATTEMPTS &&
+            (now - entity.receivedAtMillis) < MAX_AUTO_RETRY_AGE_MILLIS &&
+            AgentStateStore.isForwardingConfigured(context)
+        ) {
             SmsRetryWorker.enqueueOnConnected(context)
         }
 

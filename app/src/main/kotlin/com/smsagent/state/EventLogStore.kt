@@ -13,6 +13,8 @@ object EventLogStore {
     private const val SEPARATOR = "\n\n"
     private const val EXPORT_SEPARATOR = "\n\n============================================================\n\n"
     private val lock = Any()
+    private var cachedEvents: MutableList<String>? = null
+    private var cachedSequence: Long? = null
 
     fun append(context: Context, tag: String, code: String, message: String) {
         append(context, "$tag · $code", message)
@@ -20,28 +22,39 @@ object EventLogStore {
 
     fun append(context: Context, level: String, message: String) {
         synchronized(lock) {
-            val sequence = nextSequence(context)
+            ensureLoaded(context)
+            val sequence = (cachedSequence ?: 0L) + 1L
+            cachedSequence = sequence
             val event = buildEvent(sequence, level, message)
-            val events = getEvents(context).toMutableList()
+            val events = cachedEvents!!
             events.add(0, event)
+            if (events.size > MAX_EVENTS) {
+                events.subList(MAX_EVENTS, events.size).clear()
+            }
 
             prefs(context)
                 .edit()
-                .putString(KEY_EVENTS, events.take(MAX_EVENTS).joinToString(SEPARATOR))
-                .commit()
+                .putLong(KEY_EVENT_SEQUENCE, sequence)
+                .putString(KEY_EVENTS, events.joinToString(SEPARATOR))
+                .apply()
         }
     }
 
     fun getEventText(context: Context): String = synchronized(lock) {
-        getEvents(context).joinToString(SEPARATOR)
+        ensureLoaded(context)
+        cachedEvents!!.joinToString(SEPARATOR)
     }
 
     fun getConsoleText(context: Context): String = synchronized(lock) {
-        getEvents(context).asReversed().joinToString(SEPARATOR)
+        ensureLoaded(context)
+        cachedEvents!!.asReversed().joinToString(SEPARATOR)
     }
 
     fun getExportText(context: Context): String {
-        val events = synchronized(lock) { getEvents(context).asReversed() }
+        val events = synchronized(lock) {
+            ensureLoaded(context)
+            cachedEvents!!.asReversed().toList()
+        }
         if (events.isEmpty()) {
             return ""
         }
@@ -57,26 +70,25 @@ object EventLogStore {
 
     fun clear(context: Context) {
         synchronized(lock) {
+            cachedEvents = mutableListOf()
+            cachedSequence = 0L
             prefs(context).edit()
                 .remove(KEY_EVENTS)
                 .remove(KEY_EVENT_SEQUENCE)
-                .commit()
+                .apply()
         }
     }
 
-    private fun getEvents(context: Context): List<String> {
-        return prefs(context).getString(KEY_EVENTS, "").orEmpty()
-            .split(SEPARATOR)
-            .filter { it.isNotBlank() }
-    }
-
-    private fun nextSequence(context: Context): Long {
-        val prefs = prefs(context)
-        val nextValue = prefs.getLong(KEY_EVENT_SEQUENCE, 0L) + 1L
-        prefs.edit()
-            .putLong(KEY_EVENT_SEQUENCE, nextValue)
-            .commit()
-        return nextValue
+    private fun ensureLoaded(context: Context) {
+        if (cachedEvents == null) {
+            val sp = prefs(context)
+            cachedSequence = sp.getLong(KEY_EVENT_SEQUENCE, 0L)
+            cachedEvents = sp.getString(KEY_EVENTS, "").orEmpty()
+                .split(SEPARATOR)
+                .filter { it.isNotBlank() }
+                .take(MAX_EVENTS)
+                .toMutableList()
+        }
     }
 
     private fun buildEvent(sequence: Long, level: String, message: String): String {

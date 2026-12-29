@@ -11,6 +11,7 @@ import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import com.smsagent.dispatcher.SmsDispatcher
+import com.smsagent.state.AgentStateStore
 import com.smsagent.state.EventLogStore
 import com.smsagent.state.LogCodes
 import java.util.concurrent.TimeUnit
@@ -22,7 +23,7 @@ class SmsRetryWorker(
 
     override fun doWork(): Result {
         return try {
-            val total = SmsDispatcher.retryPendingMessages(applicationContext)
+            val total = SmsDispatcher.retryPendingMessages(applicationContext, manual = false)
             Log.i(TAG, "Retry worker finished: total=$total")
             Result.success()
         } catch (throwable: Throwable) {
@@ -46,6 +47,18 @@ class SmsRetryWorker(
         private const val UNIQUE_WORK_NAME = "sms_retry_when_network_connected"
         private const val MAX_RETRY_ATTEMPTS = 4
         private const val INITIAL_BACKOFF_SECONDS = 30L
+
+        /**
+         * 仅在存在可自动重试的待发送/失败记录且已配置转发时预约联网补发，避免空跑和无限重试。
+         * 需在后台线程调用。
+         */
+        fun enqueueIfPending(context: Context) {
+            val appContext = context.applicationContext
+            if (!AgentStateStore.isForwardingConfigured(appContext)) return
+            if (SmsDispatcher.hasAutoRetryableMessages(appContext)) {
+                enqueueOnConnected(appContext)
+            }
+        }
 
         fun enqueueOnConnected(context: Context) {
             val constraints = Constraints.Builder()

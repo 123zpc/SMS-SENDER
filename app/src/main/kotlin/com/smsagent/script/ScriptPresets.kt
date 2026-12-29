@@ -265,6 +265,34 @@ object ScriptPresets {
                 }
             """.trimIndent(),
         ),
+        ScriptPreset(
+            id = "sms_and_notification",
+            title = "短信与应用通知分流转发",
+            subtitle = "区分短信（含双卡卡槽）与第三方应用通知，分别构造标题并复用 Webhook",
+            category = "分流转发",
+            tags = listOf("双卡", "应用通知", "webhook.send"),
+            tone = PresetTone.ACCENT,
+            code = """
+                // 可选：专门处理应用通知；不定义时也会回退调用 onSms(sms, ctx)
+                function onNotification(msg, ctx) {
+                  return webhook.send({
+                    title: "[" + msg.appName + "] 通知",
+                    body: msg.body
+                  });
+                }
+
+                function onSms(sms, ctx) {
+                  var simTag = sms.simLabel ? "[" + sms.simLabel + "] " : "";
+                  var prefix = sms.type === "notification"
+                    ? "[" + sms.appName + "] "
+                    : simTag + "短信来自 ";
+                  return webhook.send({
+                    title: prefix + sms.sender,
+                    body: sms.body
+                  });
+                }
+            """.trimIndent(),
+        ),
     )
 
     val docTabs: List<ScriptDocTab> = listOf(
@@ -288,12 +316,12 @@ object ScriptPresets {
                 ),
                 ScriptDocSection(
                     title = "入口函数",
-                    subtitle = "优先查找 onSms，也兼容 handle / main 或顶层直接执行并返回。",
+                    subtitle = "收到应用通知时优先查找 onNotification，否则与短信一致按顺序查找 onSms / onMessage / handle / main，或顶层直接执行并返回。",
                     snippet = ScriptDocSnippet(
                         title = "标准入口签名",
                         code = """
                             function onSms(sms, ctx) {
-                              // sms 为当前短信，ctx 含 http / webhook / utils / config / log
+                              // sms 为当前短信或应用通知，ctx 含 http / webhook / utils / config / log
                               return http.post(config.apiUrl, { body: sms.body });
                             }
                         """.trimIndent(),
@@ -305,7 +333,7 @@ object ScriptPresets {
                         ScriptDocMember(
                             signature = "return false / { skip: true, reason }",
                             kind = "忽略",
-                            description = "标记本条短信为「已忽略」，不计入未转发，也不触发失败重试。",
+                            description = "标记本条消息为「已忽略」，不计入未转发，也不触发失败重试。",
                         ),
                         ScriptDocMember(
                             signature = "return { url, method, json/form/body }",
@@ -330,13 +358,18 @@ object ScriptPresets {
             label = "对象与 API",
             sections = listOf(
                 ScriptDocSection(
-                    title = "sms · 当前短信",
+                    title = "sms · 当前短信 / 应用通知",
                     members = listOf(
-                        ScriptDocMember("sms.sender", "String", "发件人号码（缺失时为「未知号码」）。"),
-                        ScriptDocMember("sms.body", "String", "短信完整正文。"),
+                        ScriptDocMember("sms.type", "String", "事件类型：\"sms\"（短信）或 \"notification\"（应用通知）。"),
+                        ScriptDocMember("sms.sender", "String", "发件人号码或应用名（缺失时为「未知号码」）。"),
+                        ScriptDocMember("sms.body", "String", "短信或通知完整正文。"),
+                        ScriptDocMember("sms.simSlot", "Number", "双卡卡槽序号（1 / 2，未知或通知为 0）。"),
+                        ScriptDocMember("sms.simLabel", "String", "卡槽标签（\"卡1\" / \"卡2\"，未知或通知为空串）。"),
+                        ScriptDocMember("sms.appName", "String", "应用通知来源名称（短信为空串）。"),
+                        ScriptDocMember("sms.appPackage", "String", "应用通知来源包名（短信为空串）。"),
                         ScriptDocMember("sms.timestamp", "Number", "接收时间戳（毫秒）。"),
                         ScriptDocMember("sms.time", "String", "格式化时间（yyyy-MM-dd HH:mm:ss）。"),
-                        ScriptDocMember("sms.source", "String", "触发来源：Broadcast / ContentObserver / Manual / RetryWorker / SCRIPT_TEST。"),
+                        ScriptDocMember("sms.source", "String", "触发来源：Broadcast / ContentObserver / Notification / Manual / RetryWorker / SCRIPT_TEST。"),
                     ),
                 ),
                 ScriptDocSection(
@@ -345,7 +378,7 @@ object ScriptPresets {
                     members = listOf(
                         ScriptDocMember("webhook.template", "String", "Webhook 模板页保存的原始地址（只读）。"),
                         ScriptDocMember("webhook.configured", "Boolean", "是否已保存非空的 Webhook 模板地址。"),
-                        ScriptDocMember("webhook.render(overrides?)", "String", "渲染并返回完整 URL；可传 { title, sender, body, time } 覆盖任意字段。"),
+                        ScriptDocMember("webhook.render(overrides?)", "String", "渲染并返回完整 URL；可传 { title, sender, body, time, sim } 覆盖任意字段。"),
                         ScriptDocMember("webhook.send(overrides?)", "Response", "按模板地址发起 GET 请求，支持额外传 headers / timeoutMs；计入 5 次请求上限与模拟运行。"),
                     ),
                     snippet = ScriptDocSnippet(

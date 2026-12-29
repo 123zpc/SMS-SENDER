@@ -21,12 +21,15 @@ import com.smsagent.observer.SmsObserver
 import com.smsagent.state.ErrorTranslator
 import com.smsagent.state.EventLogStore
 import com.smsagent.state.LogCodes
+import com.smsagent.util.BatteryOptimizationHelper
 import com.smsagent.worker.KeepAliveWorker
 import com.smsagent.worker.SmsRetryWorker
+import kotlin.concurrent.thread
 
 class KeepAliveService : Service() {
 
     private var smsObserver: SmsObserver? = null
+    private var isForegroundActive: Boolean = false
 
     override fun onCreate() {
         super.onCreate()
@@ -39,7 +42,7 @@ class KeepAliveService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (!startAsForeground()) {
+        if (!isForegroundActive && !startAsForeground()) {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -56,12 +59,17 @@ class KeepAliveService : Service() {
             "应用被从后台划掉，已安排自动恢复监听",
         )
         KeepAliveWorker.schedule(applicationContext)
-        SmsRetryWorker.enqueueOnConnected(applicationContext)
-        start(applicationContext)
+        KeepAliveWorker.scheduleImmediateRecovery(applicationContext, delaySeconds = 2L)
+        thread(name = "sms-task-removed-retry") {
+            SmsRetryWorker.enqueueIfPending(applicationContext)
+        }
+        start(applicationContext, quietIfRestricted = true)
         super.onTaskRemoved(rootIntent)
     }
 
     override fun onTimeout(startId: Int, fgsType: Int) {
+        isForegroundActive = false
+        running = false
         EventLogStore.append(
             applicationContext,
             "监听",
@@ -75,6 +83,8 @@ class KeepAliveService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        isForegroundActive = false
+        running = false
         smsObserver?.close()
         smsObserver = null
         EventLogStore.append(this, "监听", LogCodes.SVC_STOPPED, "后台短信监听服务已停止")
@@ -94,15 +104,17 @@ class KeepAliveService : Service() {
             createNotificationChannel()
             val notification = createNotification()
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startForeground(
                     NOTIFICATION_ID,
                     notification,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
                 )
             } else {
                 startForeground(NOTIFICATION_ID, notification)
             }
+            isForegroundActive = true
+            running = true
             true
         } catch (throwable: Throwable) {
             Log.e(TAG, "Enter foreground mode failed", throwable)
@@ -166,8 +178,28 @@ class KeepAliveService : Service() {
         private const val CHANNEL_ID = "sms_agent_keep_alive"
         private const val NOTIFICATION_ID = 10001
 
-        fun start(context: Context) {
+        @Volatile
+        private var running: Boolean = false
+
+        @Volatile
+        private var refreshing: Boolean = false
+
+        fun isRunning(): Boolean = running
+
+        fun isRefreshing(): Boolean = refreshing
+
+        fun start(context: Context, quietIfRestricted: Boolean = false) {
             val appContext = context.applicationContext
+            if (quietIfRestricted && running) {
+                return
+            }
+            if (
+                quietIfRestricted &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                !BatteryOptimizationHelper.isIgnoringBatteryOptimizations(appContext)
+            ) {
+                return
+            }
             val intent = Intent(appContext, KeepAliveService::class.java)
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -193,8 +225,12 @@ class KeepAliveService : Service() {
          */
         fun refreshNotification(context: Context) {
             val appContext = context.applicationContext
+            refreshing = true
             appContext.stopService(Intent(appContext, KeepAliveService::class.java))
-            Handler(Looper.getMainLooper()).postDelayed({ start(appContext) }, 500)
+            Handler(Looper.getMainLooper()).postDelayed({
+                refreshing = false
+                start(appContext)
+            }, 500)
         }
 
         /**

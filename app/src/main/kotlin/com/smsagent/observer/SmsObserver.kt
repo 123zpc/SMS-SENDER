@@ -12,15 +12,25 @@ import android.util.Log
 import com.smsagent.dispatcher.SmsDispatcher
 import com.smsagent.dispatcher.SmsSource
 import com.smsagent.sms.IncomingSms
+import com.smsagent.sms.SimSlotHelper
 import com.smsagent.state.AgentStateStore
 import com.smsagent.state.EventLogStore
 import com.smsagent.state.LogCodes
 
 class SmsObserver private constructor(
     private val appContext: Context,
-    handler: Handler,
+    private val handler: Handler,
     private val handlerThread: HandlerThread,
 ) : ContentObserver(handler) {
+
+    @Volatile
+    private var pendingTriggerUri: Uri? = null
+
+    private val sweepRunnable = Runnable {
+        val uri = pendingTriggerUri
+        pendingTriggerUri = null
+        processNewMessages(appContext, triggerUri = uri, seedIfZero = true)
+    }
 
     override fun onChange(selfChange: Boolean) {
         handleChange(null)
@@ -35,6 +45,7 @@ class SmsObserver private constructor(
     }
 
     fun close() {
+        handler.removeCallbacks(sweepRunnable)
         runCatching { appContext.contentResolver.unregisterContentObserver(this) }
         handlerThread.quitSafely()
     }
@@ -53,7 +64,9 @@ class SmsObserver private constructor(
     }
 
     private fun handleChange(uri: Uri?) {
-        processNewMessages(appContext, triggerUri = uri, seedIfZero = true)
+        pendingTriggerUri = uri ?: pendingTriggerUri
+        handler.removeCallbacks(sweepRunnable)
+        handler.postDelayed(sweepRunnable, DEBOUNCE_DELAY_MILLIS)
     }
 
     private data class SmsProviderMessage(
@@ -61,17 +74,27 @@ class SmsObserver private constructor(
         val sender: String?,
         val body: String?,
         val dateMillis: Long,
+        val simSlot: Int?,
     )
 
     companion object {
         private const val TAG = "SmsObserver"
         private const val QUERY_LIMIT = 10
+        private const val DEBOUNCE_DELAY_MILLIS = 500L
 
-        private val SMS_PROJECTION = arrayOf(
+        private val BASE_PROJECTION = arrayOf(
             Telephony.Sms._ID,
             Telephony.Sms.ADDRESS,
             Telephony.Sms.BODY,
             Telephony.Sms.DATE,
+        )
+
+        private val SMS_PROJECTION_WITH_SUB = arrayOf(
+            Telephony.Sms._ID,
+            Telephony.Sms.ADDRESS,
+            Telephony.Sms.BODY,
+            Telephony.Sms.DATE,
+            Telephony.Sms.SUBSCRIPTION_ID,
         )
 
         fun sweepMissedMessages(context: Context): Int {
@@ -150,6 +173,7 @@ class SmsObserver private constructor(
                     body = providerMessage.body,
                     receivedAtMillis = providerMessage.dateMillis,
                     systemSmsId = providerMessage.id,
+                    simSlot = providerMessage.simSlot,
                 )
                 SmsDispatcher.dispatch(
                     context = appContext,
@@ -168,25 +192,39 @@ class SmsObserver private constructor(
             val selection = if (minIdExclusive > 0L) "${Telephony.Sms._ID} > ?" else null
             val selectionArgs = if (minIdExclusive > 0L) arrayOf(minIdExclusive.toString()) else null
             return try {
-                appContext.contentResolver.query(
-                    Telephony.Sms.Inbox.CONTENT_URI,
-                    SMS_PROJECTION,
-                    selection,
-                    selectionArgs,
-                    "${Telephony.Sms._ID} DESC",
-                )?.use { cursor ->
-                    val idIndex = cursor.getColumnIndexOrThrow(Telephony.Sms._ID)
-                    val addressIndex = cursor.getColumnIndexOrThrow(Telephony.Sms.ADDRESS)
-                    val bodyIndex = cursor.getColumnIndexOrThrow(Telephony.Sms.BODY)
-                    val dateIndex = cursor.getColumnIndexOrThrow(Telephony.Sms.DATE)
+                val cursor = try {
+                    appContext.contentResolver.query(
+                        Telephony.Sms.Inbox.CONTENT_URI,
+                        SMS_PROJECTION_WITH_SUB,
+                        selection,
+                        selectionArgs,
+                        "${Telephony.Sms._ID} DESC",
+                    )
+                } catch (_: IllegalArgumentException) {
+                    appContext.contentResolver.query(
+                        Telephony.Sms.Inbox.CONTENT_URI,
+                        BASE_PROJECTION,
+                        selection,
+                        selectionArgs,
+                        "${Telephony.Sms._ID} DESC",
+                    )
+                }
+                cursor?.use { c ->
+                    val idIndex = c.getColumnIndexOrThrow(Telephony.Sms._ID)
+                    val addressIndex = c.getColumnIndexOrThrow(Telephony.Sms.ADDRESS)
+                    val bodyIndex = c.getColumnIndexOrThrow(Telephony.Sms.BODY)
+                    val dateIndex = c.getColumnIndexOrThrow(Telephony.Sms.DATE)
+                    val subIndex = c.getColumnIndex(Telephony.Sms.SUBSCRIPTION_ID)
                     val result = mutableListOf<SmsProviderMessage>()
 
-                    while (cursor.moveToNext() && result.size < limit) {
+                    while (c.moveToNext() && result.size < limit) {
+                        val subId = if (subIndex >= 0 && !c.isNull(subIndex)) c.getInt(subIndex) else -1
                         result += SmsProviderMessage(
-                            id = cursor.getLong(idIndex),
-                            sender = cursor.getString(addressIndex),
-                            body = cursor.getString(bodyIndex),
-                            dateMillis = cursor.getLong(dateIndex),
+                            id = c.getLong(idIndex),
+                            sender = c.getString(addressIndex),
+                            body = c.getString(bodyIndex),
+                            dateMillis = c.getLong(dateIndex),
+                            simSlot = SimSlotHelper.extractSimSlotFromSubId(subId),
                         )
                     }
 

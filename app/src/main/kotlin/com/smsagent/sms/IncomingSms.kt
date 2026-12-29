@@ -7,17 +7,39 @@ data class IncomingSms(
     val body: String,
     val receivedAtMillis: Long,
     val systemSmsId: Long? = null,
+    val simSlot: Int? = null,
+    val eventType: String = TYPE_SMS,
+    val appPackage: String? = null,
+    val appName: String? = null,
 ) {
+    val simLabel: String
+        get() = SimSlotHelper.formatLabel(simSlot)
+
+    val isNotification: Boolean
+        get() = eventType == TYPE_NOTIFICATION
+
     val title: String
-        get() = "短信来自 $sender"
+        get() = if (isNotification) {
+            "应用通知 · ${appName?.ifBlank { sender } ?: sender}"
+        } else {
+            "短信来自 $sender"
+        }
 
     companion object {
-        fun fromMessages(messages: Array<out SmsMessage>, receivedAtMillis: Long): IncomingSms {
+        const val TYPE_SMS = "sms"
+        const val TYPE_NOTIFICATION = "notification"
+
+        fun fromMessages(
+            messages: Array<out SmsMessage>,
+            receivedAtMillis: Long,
+            simSlot: Int? = null,
+        ): IncomingSms {
             if (messages.isEmpty()) {
                 return IncomingSms(
                     sender = UNKNOWN_SENDER,
                     body = "",
                     receivedAtMillis = receivedAtMillis,
+                    simSlot = simSlot,
                 )
             }
             val firstMessage = messages.firstOrNull()
@@ -32,15 +54,40 @@ data class IncomingSms(
                 sender = sender.ifBlank { UNKNOWN_SENDER },
                 body = body,
                 receivedAtMillis = receivedAtMillis,
+                simSlot = simSlot,
             )
         }
 
-        fun fromRaw(sender: String?, body: String?, receivedAtMillis: Long, systemSmsId: Long? = null): IncomingSms {
+        fun fromRaw(
+            sender: String?,
+            body: String?,
+            receivedAtMillis: Long,
+            systemSmsId: Long? = null,
+            simSlot: Int? = null,
+        ): IncomingSms {
             return IncomingSms(
                 sender = sender?.takeIf { it.isNotBlank() } ?: UNKNOWN_SENDER,
                 body = body.orEmpty(),
                 receivedAtMillis = receivedAtMillis,
                 systemSmsId = systemSmsId,
+                simSlot = simSlot,
+            )
+        }
+
+        fun fromNotification(
+            appPackage: String,
+            appName: String,
+            body: String,
+            receivedAtMillis: Long,
+        ): IncomingSms {
+            val label = appName.ifBlank { appPackage }
+            return IncomingSms(
+                sender = label,
+                body = body,
+                receivedAtMillis = receivedAtMillis,
+                eventType = TYPE_NOTIFICATION,
+                appPackage = appPackage,
+                appName = label,
             )
         }
 

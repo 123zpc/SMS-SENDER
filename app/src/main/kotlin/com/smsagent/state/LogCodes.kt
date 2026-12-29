@@ -11,6 +11,7 @@ object LogCodes {
     const val CFG_SCRIPT_SAVED = "C102"
     const val CFG_MODE_CHANGED = "C103"
     const val CFG_POINTER_SYNCED = "C104"
+    const val CFG_BACKUP_IMPORTED = "C105"
 
     // 监听与保活（S）
     const val SVC_STARTED = "S101"

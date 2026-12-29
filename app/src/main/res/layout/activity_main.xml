@@ -536,7 +536,13 @@
                                         <TextView
                                             android:id="@+id/chipTime"
                                             style="@style/AuroraCodeChip"
+                                            android:layout_marginEnd="6dp"
                                             android:text="{time}" />
+
+                                        <TextView
+                                            android:id="@+id/chipSim"
+                                            style="@style/AuroraCodeChip"
+                                            android:text="{sim}" />
                                     </LinearLayout>
                                 </HorizontalScrollView>
                             </LinearLayout>
@@ -1321,6 +1327,112 @@
 
                             </LinearLayout>
                         </LinearLayout>
+
+                        <View
+                            style="@style/AuroraDivider"
+                            android:layout_marginHorizontal="16dp" />
+
+                        <LinearLayout
+                            android:id="@+id/permNotificationListenerRow"
+                            style="@style/AuroraSettingsRow">
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <TextView
+                                    style="@style/AuroraRowTitle"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="应用通知使用权" />
+
+                                <ImageButton
+                                    android:id="@+id/permNotificationListenerInfoBtn"
+                                    style="@style/AuroraInfoIconButton"
+                                    android:layout_marginStart="2dp"
+                                    android:contentDescription="应用通知使用权说明"
+                                    android:src="@drawable/ic_info_24" />
+                            </LinearLayout>
+
+                            <TextView
+                                android:id="@+id/permNotificationListenerBadge"
+                                style="@style/AuroraStatusBadge"
+                                android:background="@drawable/status_pill_warn"
+                                android:text="@string/permission_denied"
+                                android:textColor="@color/aurora_amber" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- 应用通知转发 -->
+                    <TextView
+                        style="@style/AuroraSectionLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="20dp"
+                        android:text="应用通知转发" />
+
+                    <LinearLayout style="@style/AuroraGlassCard">
+
+                        <LinearLayout
+                            android:id="@+id/notificationForwardRow"
+                            style="@style/AuroraSettingsRow"
+                            android:paddingVertical="8dp">
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <TextView
+                                    style="@style/AuroraRowTitle"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="转发应用通知" />
+
+                                <ImageButton
+                                    android:id="@+id/notificationForwardInfoBtn"
+                                    style="@style/AuroraInfoIconButton"
+                                    android:layout_marginStart="2dp"
+                                    android:contentDescription="转发应用通知说明"
+                                    android:src="@drawable/ic_info_24" />
+                            </LinearLayout>
+
+                            <Switch
+                                android:id="@+id/notificationForwardSwitch"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:showText="false"
+                                android:thumb="@drawable/ios_switch_thumb"
+                                android:track="@drawable/ios_switch_track" />
+                        </LinearLayout>
+
+                        <View
+                            style="@style/AuroraDivider"
+                            android:layout_marginHorizontal="16dp" />
+
+                        <LinearLayout
+                            android:id="@+id/notificationAppsRow"
+                            style="@style/AuroraSettingsRow">
+
+                            <TextView
+                                style="@style/AuroraRowTitle"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="监听应用范围" />
+
+                            <TextView
+                                android:id="@+id/notificationAppsValue"
+                                style="@style/AuroraRowValue"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="未选择" />
+                        </LinearLayout>
                     </LinearLayout>
 
                     <!-- 保活与省电 -->
@@ -1386,13 +1498,13 @@
                                     style="@style/AuroraRowTitle"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:text="自启动与后台省电策略" />
+                                    android:text="开机自启动" />
 
                                 <ImageButton
                                     android:id="@+id/autoStartInfoBtn"
                                     style="@style/AuroraInfoIconButton"
                                     android:layout_marginStart="2dp"
-                                    android:contentDescription="自启动与后台省电策略说明"
+                                    android:contentDescription="开机自启动说明"
                                     android:src="@drawable/ic_info_24" />
                             </LinearLayout>
 
@@ -1402,6 +1514,50 @@
                                 android:layout_height="wrap_content"
                                 android:text="去设置" />
 
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/romBatteryPolicyContainer"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:visibility="gone">
+
+                            <View
+                                style="@style/AuroraDivider"
+                                android:layout_marginHorizontal="16dp" />
+
+                            <LinearLayout
+                                android:id="@+id/romBatteryPolicyRow"
+                                style="@style/AuroraSettingsRow">
+
+                                <LinearLayout
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:gravity="center_vertical"
+                                    android:orientation="horizontal">
+
+                                    <TextView
+                                        style="@style/AuroraRowTitle"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:text="后台省电策略" />
+
+                                    <ImageButton
+                                        android:id="@+id/romBatteryPolicyInfoBtn"
+                                        style="@style/AuroraInfoIconButton"
+                                        android:layout_marginStart="2dp"
+                                        android:contentDescription="后台省电策略说明"
+                                        android:src="@drawable/ic_info_24" />
+                                </LinearLayout>
+
+                                <TextView
+                                    style="@style/AuroraRowValue"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="去设置" />
+                            </LinearLayout>
                         </LinearLayout>
 
                     </LinearLayout>
@@ -1415,6 +1571,42 @@
                         android:text="更多" />
 
                     <LinearLayout style="@style/AuroraGlassCard">
+
+                        <LinearLayout
+                            android:id="@+id/configBackupRow"
+                            style="@style/AuroraSettingsRow">
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <TextView
+                                    style="@style/AuroraRowTitle"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="配置备份与导入" />
+
+                                <ImageButton
+                                    android:id="@+id/configBackupInfoBtn"
+                                    style="@style/AuroraInfoIconButton"
+                                    android:layout_marginStart="2dp"
+                                    android:contentDescription="配置备份与导入说明"
+                                    android:src="@drawable/ic_info_24" />
+                            </LinearLayout>
+
+                            <TextView
+                                style="@style/AuroraRowValue"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="导出 / 导入" />
+                        </LinearLayout>
+
+                        <View
+                            style="@style/AuroraDivider"
+                            android:layout_marginHorizontal="16dp" />
 
                         <LinearLayout
                             android:id="@+id/githubRow"

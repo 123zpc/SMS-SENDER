@@ -2,7 +2,6 @@ package com.smsagent
 
 import android.Manifest
 import android.animation.ObjectAnimator
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -19,7 +18,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.ImageButton
-import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.Switch
@@ -44,9 +42,12 @@ import com.smsagent.data.SmsForwardStatus
 import com.smsagent.dispatcher.SmsDispatcher
 import com.smsagent.dispatcher.SmsSource
 import com.smsagent.keepalive.KeepAliveService
+import com.smsagent.notification.AppNotificationListenerService
 import com.smsagent.sms.IncomingSms
 import com.smsagent.sms.SmsInboxHelper
 import com.smsagent.state.AgentStateStore
+import com.smsagent.state.ConfigBackupManager
+import com.smsagent.ui.AppNotificationPickerDialog
 import com.smsagent.ui.AuroraBadges
 import com.smsagent.ui.AuroraDialogs
 import com.smsagent.ui.AuroraSegmentedControl
@@ -165,6 +166,10 @@ class MainActivity : AppCompatActivity() {
     private var isAllSelected: Boolean = false
     private var isRetryingFailed: Boolean = false
     private var isSendingTest: Boolean = false
+    private var hasLoadedSmsHistory: Boolean = false
+    private var isLoadingSms: Boolean = false
+    private var smsLoadLimit: Int = SMS_PAGE_SIZE
+    private var hasMoreInboxSms: Boolean = false
 
     // Tab 2: Console
     private lateinit var logChartTotalBadge: TextView
@@ -187,11 +192,23 @@ class MainActivity : AppCompatActivity() {
     private lateinit var permNotificationsRow: View
     private lateinit var permNotificationsClickRow: View
     private lateinit var permNotificationsBadge: TextView
+    private lateinit var permNotificationListenerRow: View
+    private lateinit var permNotificationListenerInfoBtn: ImageButton
+    private lateinit var permNotificationListenerBadge: TextView
+    private lateinit var notificationForwardRow: View
+    private lateinit var notificationForwardInfoBtn: ImageButton
+    private lateinit var notificationForwardSwitch: Switch
+    private lateinit var notificationAppsRow: View
+    private lateinit var notificationAppsValue: TextView
+    private var suppressNotifSwitchCallback: Boolean = false
     private lateinit var batteryOptRow: View
     private lateinit var batteryOptInfoBtn: ImageButton
     private lateinit var batteryOptBadge: TextView
     private lateinit var autoStartRow: View
     private lateinit var autoStartInfoBtn: ImageButton
+    private lateinit var romBatteryPolicyContainer: View
+    private lateinit var romBatteryPolicyRow: View
+    private lateinit var romBatteryPolicyInfoBtn: ImageButton
     private lateinit var miuiSmsPermissionCard: View
     private lateinit var openMiuiRow: View
     private lateinit var miuiAboutInfoBtn: ImageButton
@@ -204,6 +221,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var autoCheckUpdateSwitch: Switch
     private lateinit var hapticsRow: View
     private lateinit var hapticsSwitch: Switch
+    private lateinit var configBackupRow: View
+    private lateinit var configBackupInfoBtn: ImageButton
     private lateinit var githubRow: View
 
     // Motion & state
@@ -312,10 +331,13 @@ class MainActivity : AppCompatActivity() {
         liquidGlassNavBar.enableDynamicBackground =
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && MotionUtils.isAnimationEnabled()
         startPulseIfEnabled()
+        if (!KeepAliveService.isRunning() && !KeepAliveService.isRefreshing()) {
+            KeepAliveService.start(this)
+        }
         refreshStatusIndicators()
         refreshCurrentTab(animate = false)
         loadForwardAnalytics(animateCharts = false)
-        if (hasReadSmsPermission()) {
+        if (hasReadSmsPermission() && AgentStateStore.isForwardingConfigured(this)) {
             thread(name = "sms-resume-sweep") {
                 runCatching { SmsObserver.sweepMissedMessages(this) }
             }
@@ -441,11 +463,22 @@ class MainActivity : AppCompatActivity() {
         permNotificationsRow = findViewById(R.id.permNotificationsRow)
         permNotificationsClickRow = findViewById(R.id.permNotificationsClickRow)
         permNotificationsBadge = findViewById(R.id.permNotificationsBadge)
+        permNotificationListenerRow = findViewById(R.id.permNotificationListenerRow)
+        permNotificationListenerInfoBtn = findViewById(R.id.permNotificationListenerInfoBtn)
+        permNotificationListenerBadge = findViewById(R.id.permNotificationListenerBadge)
+        notificationForwardRow = findViewById(R.id.notificationForwardRow)
+        notificationForwardInfoBtn = findViewById(R.id.notificationForwardInfoBtn)
+        notificationForwardSwitch = findViewById(R.id.notificationForwardSwitch)
+        notificationAppsRow = findViewById(R.id.notificationAppsRow)
+        notificationAppsValue = findViewById(R.id.notificationAppsValue)
         batteryOptRow = findViewById(R.id.batteryOptRow)
         batteryOptInfoBtn = findViewById(R.id.batteryOptInfoBtn)
         batteryOptBadge = findViewById(R.id.batteryOptBadge)
         autoStartRow = findViewById(R.id.autoStartRow)
         autoStartInfoBtn = findViewById(R.id.autoStartInfoBtn)
+        romBatteryPolicyContainer = findViewById(R.id.romBatteryPolicyContainer)
+        romBatteryPolicyRow = findViewById(R.id.romBatteryPolicyRow)
+        romBatteryPolicyInfoBtn = findViewById(R.id.romBatteryPolicyInfoBtn)
         miuiSmsPermissionCard = findViewById(R.id.miuiSmsPermissionCard)
         openMiuiRow = findViewById(R.id.openMiuiRow)
         miuiAboutInfoBtn = findViewById(R.id.miuiAboutInfoBtn)
@@ -458,6 +491,8 @@ class MainActivity : AppCompatActivity() {
         autoCheckUpdateSwitch = findViewById(R.id.autoCheckUpdateSwitch)
         hapticsRow = findViewById(R.id.hapticsRow)
         hapticsSwitch = findViewById(R.id.hapticsSwitch)
+        configBackupRow = findViewById(R.id.configBackupRow)
+        configBackupInfoBtn = findViewById(R.id.configBackupInfoBtn)
         githubRow = findViewById(R.id.githubRow)
     }
 
@@ -518,14 +553,14 @@ class MainActivity : AppCompatActivity() {
         openAppSettingsRow.setOnClickListener { Haptics.tick(this); openAppSettings() }
 
         AuroraDialogs.bindInfoButton(forwardConfigInfoBtn, "转发配置说明") {
-            "• Webhook 模板：填入接收地址并保存，点击下方变量（{title} / {sender} / {body} / {time}）可插入到光标位置。\n" +
-                "• 自定义脚本：使用 JavaScript 解析、过滤短信并自定义请求。\n" +
+            "• Webhook 模板：填入接收地址并保存，点击下方变量（{title} / {sender} / {body} / {time} / {sim}）可插入到光标位置。\n" +
+                "• 自定义脚本：使用 JavaScript 解析、过滤短信或应用通知并自定义请求。\n" +
                 "• 两种模式以当前切换的标签为准；切换到自定义脚本后，脚本内仍可调用 webhook.send() 复用已保存的 Webhook 模板地址。"
         }
         AuroraDialogs.bindInfoButton(scriptEngineInfoBtn, "JavaScript 脚本引擎") {
             "• 当前以自定义脚本为准，优先级高于 Webhook 模板。\n" +
-                "• 可在脚本内自由提取内容、忽略短信、调用 http.post() / http.get()，或通过 webhook.send() 复用模板页保存的地址。\n" +
-                "• 当前仅支持接收短信触发，暂不支持读取其他应用通知。"
+                "• 可在脚本内自由提取内容、忽略消息、调用 http.post() / http.get()，或通过 webhook.send() 复用模板页保存的地址。\n" +
+                "• 同时支持短信（含双卡卡槽 sms.simLabel）与「关于 → 应用通知转发」中勾选的应用通知。"
         }
         AuroraDialogs.bindInfoButton(appSettingsInfoBtn, "系统权限与后台管理") {
             "跳转至系统应用详情页，可用于手动管理短信权限、通知权限、自启动以及后台省电策略，降低被系统回收的概率。"
@@ -563,6 +598,7 @@ class MainActivity : AppCompatActivity() {
             R.id.chipSender to "{sender}",
             R.id.chipBody to "{body}",
             R.id.chipTime to "{time}",
+            R.id.chipSim to "{sim}",
         )
         placeholderBindings.forEach { (viewId, token) ->
             val chip = findViewById<TextView>(viewId)
@@ -740,6 +776,18 @@ class MainActivity : AppCompatActivity() {
             updateForwardButtonState(selectedCount)
         }
         smsRecyclerView.adapter = historyAdapter
+        smsRecyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                if (dy <= 0 || isLoadingSms || !hasMoreInboxSms) return
+                val lm = recyclerView.layoutManager as? LinearLayoutManager ?: return
+                val total = lm.itemCount
+                val lastVisible = lm.findLastVisibleItemPosition()
+                if (total > 0 && lastVisible >= total - 15) {
+                    smsLoadLimit += SMS_PAGE_SIZE
+                    loadSmsFromInbox(limit = smsLoadLimit, silent = true)
+                }
+            }
+        })
 
         historyFilterSegmented.setItems(
             labels = listOf("全部", "未转发", "已转发"),
@@ -754,6 +802,10 @@ class MainActivity : AppCompatActivity() {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                 currentSearchQuery = s?.toString()?.trim().orEmpty()
                 smsSearchClearBtn.visibility = if (currentSearchQuery.isNotEmpty()) View.VISIBLE else View.GONE
+                if (currentSearchQuery.isNotEmpty() && hasMoreInboxSms && !isLoadingSms && hasReadSmsPermission()) {
+                    smsLoadLimit = Int.MAX_VALUE
+                    loadSmsFromInbox(limit = smsLoadLimit, silent = true)
+                }
                 applyHistoryFilter()
             }
             override fun afterTextChanged(s: Editable?) = Unit
@@ -956,11 +1008,81 @@ class MainActivity : AppCompatActivity() {
         AuroraDialogs.bindInfoButton(batteryOptInfoBtn, "忽略电池优化") {
             "将本应用加入系统 Doze 省电白名单，防止息屏或长时间待机后系统暂停后台短信监听与转发。"
         }
-        AuroraDialogs.bindInfoButton(autoStartInfoBtn, "自启动与后台省电策略") {
-            "跳转至系统自启动或后台省电管理页面，建议允许自启动并设为「无限制」，确保重启和内存清理后仍能稳定监听短信。"
+        AuroraDialogs.bindInfoButton(autoStartInfoBtn, "开机自启动") {
+            "跳转至系统自启动管理页面，建议允许本应用开机自启动，确保手机重启后能自动恢复短信监听与转发。"
         }
         MotionUtils.attachPressSpring(batteryOptRow, pressedScale = 0.988f)
         MotionUtils.attachPressSpring(autoStartRow, pressedScale = 0.988f)
+
+        if (BatteryOptimizationHelper.hasDedicatedBatteryPolicyPage()) {
+            romBatteryPolicyContainer.visibility = View.VISIBLE
+            romBatteryPolicyRow.setOnClickListener {
+                Haptics.tick(this)
+                BatteryOptimizationHelper.openRomBatteryPolicySettings(this)
+            }
+            AuroraDialogs.bindInfoButton(romBatteryPolicyInfoBtn, "后台省电策略") {
+                "独立于原生 Doze 电池白名单，部分国产系统（如小米 / OPPO / vivo / 华为 / 荣耀 / 三星）还会单独限制后台耗电。建议在此将本应用设为「无限制」，避免息屏后被系统清理。"
+            }
+            MotionUtils.attachPressSpring(romBatteryPolicyRow, pressedScale = 0.988f)
+        }
+
+        permNotificationListenerRow.setOnClickListener {
+            Haptics.tick(this)
+            AppNotificationListenerService.openNotificationAccessSettings(this)
+        }
+        AuroraDialogs.bindInfoButton(permNotificationListenerInfoBtn, "应用通知使用权") {
+            "开启后，本应用可读取你在下方勾选的第三方应用通知，并交给自定义脚本或 Webhook 模板转发。未勾选的应用通知不会被读取或记录。"
+        }
+        MotionUtils.attachPressSpring(permNotificationListenerRow, pressedScale = 0.988f)
+
+        notificationForwardSwitch.isChecked = AgentStateStore.isNotificationForwardEnabled(this)
+        notificationForwardSwitch.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressNotifSwitchCallback) return@setOnCheckedChangeListener
+            Haptics.tick(this)
+            if (isChecked && !AppNotificationListenerService.isNotificationAccessGranted(this)) {
+                suppressNotifSwitchCallback = true
+                notificationForwardSwitch.isChecked = false
+                suppressNotifSwitchCallback = false
+                val dialog = AuroraDialogs.builder(this)
+                    .setTitle("需要「应用通知使用权」")
+                    .setMessage("开启转发应用通知前，请先在系统设置中授予 SMS-SENDER 通知使用权限。")
+                    .setPositiveButton("去开启") { _, _ ->
+                        Haptics.tick(this)
+                        AppNotificationListenerService.openNotificationAccessSettings(this)
+                    }
+                    .setNegativeButton("暂不") { _, _ ->
+                        Haptics.tick(this)
+                    }
+                    .show()
+                AuroraDialogs.style(dialog, this)
+                return@setOnCheckedChangeListener
+            }
+            AgentStateStore.setNotificationForwardEnabled(this, isChecked)
+            if (isChecked && AgentStateStore.getNotificationAllowedPackages(this).isEmpty()) {
+                Toast.makeText(this, "请继续在「监听应用范围」中勾选要转发的应用", Toast.LENGTH_SHORT).show()
+            }
+        }
+        notificationForwardRow.setOnClickListener { notificationForwardSwitch.toggle() }
+        AuroraDialogs.bindInfoButton(notificationForwardInfoBtn, "转发应用通知") {
+            "开启后，仅转发「监听应用范围」内已勾选应用的通知（自动跳过常驻通知与前台服务通知）。在自定义脚本中可通过 sms.type === \"notification\" 或编写 onNotification(msg, ctx) 单独处理。"
+        }
+        notificationAppsRow.setOnClickListener {
+            Haptics.tick(this)
+            AppNotificationPickerDialog.show(this) { count ->
+                renderAboutState()
+                Toast.makeText(this, "已更新监听应用（共 $count 个）", Toast.LENGTH_SHORT).show()
+            }
+        }
+        MotionUtils.attachPressSpring(notificationAppsRow, pressedScale = 0.988f)
+
+        configBackupRow.setOnClickListener {
+            Haptics.tick(this)
+            showConfigBackupDialog()
+        }
+        AuroraDialogs.bindInfoButton(configBackupInfoBtn, "配置备份与导入") {
+            "将 Webhook 模板、自定义脚本、转发模式、通知转发开关与已选应用范围、主题/触感等设置导出为 JSON 文件，卸载重装或换机时可一键恢复。"
+        }
+        MotionUtils.attachPressSpring(configBackupRow, pressedScale = 0.988f)
 
         githubRow.setOnClickListener { Haptics.tick(this); openUrl(UpdateChecker.REPO_URL) }
         MotionUtils.attachPressSpring(githubRow, pressedScale = 0.988f)
@@ -1110,7 +1232,7 @@ class MainActivity : AppCompatActivity() {
                     sparklineAreaView.animateIn()
                 }
             }
-            TAB_HISTORY -> checkPermissionAndLoadSms()
+            TAB_HISTORY -> checkPermissionAndLoadSms(forceReload = !hasLoadedSmsHistory)
             TAB_CONSOLE -> {
                 renderConsole()
                 if (animate) {
@@ -1129,7 +1251,7 @@ class MainActivity : AppCompatActivity() {
     private fun refreshCurrentTab(animate: Boolean = false) {
         when (currentTabIndex) {
             TAB_CONFIG -> renderConfigState()
-            TAB_HISTORY -> checkPermissionAndLoadSms()
+            TAB_HISTORY -> checkPermissionAndLoadSms(forceReload = !hasLoadedSmsHistory)
             TAB_CONSOLE -> {
                 renderConsole()
                 if (animate) hourlyBarChartView.animateIn()
@@ -1284,6 +1406,26 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             applyPermissionBadge(permNotificationsBadge, hasPostNotificationsPermission())
         }
+        val notifAccess = AppNotificationListenerService.isNotificationAccessGranted(this)
+        if (notifAccess) {
+            AuroraBadges.apply(
+                permNotificationListenerBadge,
+                getString(R.string.permission_granted),
+                AuroraBadges.Tone.SUCCESS,
+            )
+        } else {
+            AuroraBadges.apply(
+                permNotificationListenerBadge,
+                getString(R.string.permission_denied),
+                AuroraBadges.Tone.WARN,
+            )
+        }
+        suppressNotifSwitchCallback = true
+        notificationForwardSwitch.isChecked =
+            notifAccess && AgentStateStore.isNotificationForwardEnabled(this)
+        suppressNotifSwitchCallback = false
+        val allowedCount = AgentStateStore.getNotificationAllowedPackages(this).size
+        notificationAppsValue.text = if (allowedCount == 0) "未选择" else "已选 $allowedCount 个"
         val ignoringBattery = BatteryOptimizationHelper.isIgnoringBatteryOptimizations(this)
         if (ignoringBattery) {
             AuroraBadges.apply(batteryOptBadge, "已加白", AuroraBadges.Tone.SUCCESS)
@@ -1397,7 +1539,7 @@ class MainActivity : AppCompatActivity() {
         retryFailedButton.text = "重试中…"
 
         thread(name = "sms-manual-retry") {
-            val total = runCatching { SmsDispatcher.retryPendingMessages(this) }.getOrDefault(0)
+            val total = runCatching { SmsDispatcher.retryPendingMessages(this, manual = true) }.getOrDefault(0)
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 isRetryingFailed = false
@@ -1660,11 +1802,20 @@ class MainActivity : AppCompatActivity() {
         requestSmsPermissionButton.visibility = View.GONE
     }
 
-    private fun checkPermissionAndLoadSms() {
+    private fun checkPermissionAndLoadSms(forceReload: Boolean = true) {
         if (checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) {
             requestSmsPermissionButton.visibility = View.GONE
-            loadSmsFromInbox()
+            if (!forceReload && hasLoadedSmsHistory) {
+                applyHistoryFilter()
+                return
+            }
+            if (forceReload && currentSearchQuery.isEmpty()) {
+                smsLoadLimit = SMS_PAGE_SIZE
+            }
+            loadSmsFromInbox(limit = smsLoadLimit, silent = false)
         } else {
+            hasLoadedSmsHistory = false
+            hasMoreInboxSms = false
             allSmsItems = emptyList()
             visibleSmsItems = emptyList()
             historyAdapter.updateItems(emptyList())
@@ -1673,11 +1824,16 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun loadSmsFromInbox() {
-        loadingProgress.visibility = View.VISIBLE
-        emptyStateLayout.visibility = View.GONE
+    private fun loadSmsFromInbox(limit: Int = SMS_PAGE_SIZE, silent: Boolean = false) {
+        if (isLoadingSms) return
+        isLoadingSms = true
+        if (!silent) {
+            loadingProgress.visibility = View.VISIBLE
+            emptyStateLayout.visibility = View.GONE
+        }
+        val selectedSnapshot = allSmsItems.filter { it.isSelected }.map { it.id }.toSet()
 
-        thread {
+        thread(name = "sms-inbox-loader") {
             // 读取全部转发记录（按 systemSmsId / 内容哈希取最新的一条，避免 90 天前的记录变回未转发）。
             val statusById = mutableMapOf<Long, Triple<String, String?, Long>>()
             val statusByHash = mutableMapOf<Int, Triple<String, String?, Long>>()
@@ -1699,6 +1855,7 @@ class MainActivity : AppCompatActivity() {
             val ignoredIds = AgentStateStore.getIgnoredSmsIds(this)
 
             val list = mutableListOf<SmsHistoryItem>()
+            var hasMore = false
             val uri = Uri.parse("content://sms/inbox")
             val projection = arrayOf("_id", "address", "body", "date", "read")
             try {
@@ -1710,6 +1867,10 @@ class MainActivity : AppCompatActivity() {
                     val readCol = cursor.getColumnIndexOrThrow("read")
 
                     while (cursor.moveToNext()) {
+                        if (list.size >= limit) {
+                            hasMore = true
+                            break
+                        }
                         val id = cursor.getLong(idCol)
                         val sender = cursor.getString(addressCol).orEmpty()
                         val body = cursor.getString(bodyCol).orEmpty()
@@ -1754,6 +1915,7 @@ class MainActivity : AppCompatActivity() {
                                 body = body,
                                 timestamp = timestamp,
                                 isRead = isRead,
+                                isSelected = id in selectedSnapshot,
                                 isForwarded = isForwarded,
                                 isIgnored = isIgnored,
                                 forwardStatus = forwardStatus,
@@ -1767,8 +1929,11 @@ class MainActivity : AppCompatActivity() {
             }
 
             runOnUiThread {
+                isLoadingSms = false
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 loadingProgress.visibility = View.GONE
+                hasLoadedSmsHistory = true
+                hasMoreInboxSms = hasMore
                 allSmsItems = list
                 applyHistoryFilter()
             }
@@ -2031,11 +2196,107 @@ class MainActivity : AppCompatActivity() {
         startActivityForResult(intent, REQUEST_EXPORT_LOG_TAB)
     }
 
+    private fun showConfigBackupDialog() {
+        val dialog = AuroraDialogs.builder(this)
+            .setTitle("配置备份与导入")
+            .setMessage("可将当前 Webhook 模板、自定义脚本、应用通知规则及偏好设置导出为 JSON 文件，或从已有备份恢复。")
+            .setPositiveButton("导出配置") { _, _ ->
+                Haptics.tick(this)
+                exportConfigBackup()
+            }
+            .setNegativeButton("导入配置") { _, _ ->
+                Haptics.tick(this)
+                importConfigBackup()
+            }
+            .setNeutralButton("取消") { _, _ ->
+                Haptics.tick(this)
+            }
+            .show()
+        AuroraDialogs.style(dialog, this)
+    }
+
+    private fun exportConfigBackup() {
+        val timestamp = TimeFormatter.format(System.currentTimeMillis())
+            .replace(" ", "_")
+            .replace(":", "-")
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/json"
+            putExtra(Intent.EXTRA_TITLE, "sms-sender-config-$timestamp.json")
+        }
+        startActivityForResult(intent, REQUEST_EXPORT_CONFIG)
+    }
+
+    private fun importConfigBackup() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/json", "text/plain"))
+        }
+        startActivityForResult(intent, REQUEST_IMPORT_CONFIG)
+    }
+
+    private fun saveConfigBackupToUri(targetUri: Uri) {
+        val json = runCatching { ConfigBackupManager.exportJson(this) }.getOrNull()
+        if (json.isNullOrBlank()) {
+            Haptics.error(this)
+            Toast.makeText(this, "导出配置失败", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val success = runCatching {
+            contentResolver.openOutputStream(targetUri)?.bufferedWriter(Charsets.UTF_8).use { writer ->
+                requireNotNull(writer) { "output stream unavailable" }
+                writer.write(json)
+            }
+        }.isSuccess
+        if (success) Haptics.success(this) else Haptics.error(this)
+        Toast.makeText(
+            this,
+            if (success) "配置备份已导出" else "导出配置失败",
+            Toast.LENGTH_SHORT,
+        ).show()
+    }
+
+    private fun readConfigBackupFromUri(sourceUri: Uri) {
+        runCatching {
+            val raw = contentResolver.openInputStream(sourceUri)?.bufferedReader(Charsets.UTF_8).use { reader ->
+                requireNotNull(reader) { "input stream unavailable" }
+                reader.readText()
+            }
+            ConfigBackupManager.importJson(this, raw)
+        }.onSuccess { result ->
+            Haptics.success(this)
+            Toast.makeText(this, result.summary, Toast.LENGTH_LONG).show()
+            if (result.themeChanged) {
+                ThemePreferences.applySavedMode(this)
+                recreate()
+            } else {
+                barkApiInput.setText(AgentStateStore.getRemoteApiTemplate(this))
+                themeSegmented.setSelectedIndex(themeModeToIndex(ThemePreferences.getThemeMode(this)), notify = false)
+                hapticsSwitch.isChecked = Haptics.isEnabled(this)
+                autoCheckUpdateSwitch.isChecked = UpdatePreferences.isAutoCheckEnabled(this)
+                renderConfigState()
+                renderAboutState()
+                refreshStatusIndicators()
+            }
+        }.onFailure { throwable ->
+            Haptics.error(this)
+            Toast.makeText(
+                this,
+                "导入失败：${throwable.message ?: "备份文件格式无效"}",
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == REQUEST_EXPORT_LOG_TAB && resultCode == RESULT_OK) {
-            val targetUri = data?.data ?: return
-            saveConsoleToUri(targetUri)
+        if (resultCode != RESULT_OK) return
+        val targetUri = data?.data ?: return
+        when (requestCode) {
+            REQUEST_EXPORT_LOG_TAB -> saveConsoleToUri(targetUri)
+            REQUEST_EXPORT_CONFIG -> saveConfigBackupToUri(targetUri)
+            REQUEST_IMPORT_CONFIG -> readConfigBackupFromUri(targetUri)
         }
     }
 
@@ -2082,6 +2343,7 @@ class MainActivity : AppCompatActivity() {
         private const val FILTER_UNFORWARDED = 1
         private const val FILTER_FORWARDED = 2
 
+        private const val SMS_PAGE_SIZE = 300
         private const val MANUAL_IGNORE_REASON = "已手动忽略转发，不计入未转发数量"
 
         private const val KEY_CURRENT_TAB = "current_tab"
@@ -2089,5 +2351,7 @@ class MainActivity : AppCompatActivity() {
         private const val RUNTIME_PERMISSIONS_REQUEST_CODE = 1001
         private const val REQUEST_READ_SMS_PERMISSION_TAB = 2002
         private const val REQUEST_EXPORT_LOG_TAB = 2003
+        private const val REQUEST_EXPORT_CONFIG = 2004
+        private const val REQUEST_IMPORT_CONFIG = 2005
     }
 }

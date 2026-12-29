@@ -128,7 +128,7 @@ class ScriptEditorActivity : AppCompatActivity() {
             "• 点击右上角「模板」可预览并载入预设脚本，点击「文档」可查看完整 API 与示例。\n" +
                 "• 自定义脚本模式优先级高于 Webhook 模板，保存后自动切换为脚本转发。\n" +
                 "• $webhookLine\n" +
-                "• 当前仅支持接收短信触发，暂不支持读取其他应用通知。"
+                "• 支持接收短信（含双卡卡槽）以及在「关于 → 应用通知转发」中勾选的第三方应用通知。"
         }
         AuroraDialogs.bindInfoButton(scriptTestInfoBtn, "调试与运行测试") {
             "• 模拟运行：拦截所有网络请求，仅在下方输出构造好的请求地址、请求体与 log() 日志，不会真正发送。\n" +
@@ -177,6 +177,8 @@ class ScriptEditorActivity : AppCompatActivity() {
             R.id.snippetSmsBody to "sms.body",
             R.id.snippetSmsSender to "sms.sender",
             R.id.snippetSmsTime to "sms.time",
+            R.id.snippetSmsSim to "sms.simLabel",
+            R.id.snippetSmsType to "sms.type",
             R.id.snippetWebhookSend to """webhook.send({ title: "短信提醒", body: sms.body })""",
             R.id.snippetHttpPost to """http.post("https://example.com/webhook", { sender: sms.sender, body: sms.body })""",
             R.id.snippetHttpGet to """http.get("https://example.com/api?msg=" + utils.urlEncode(sms.body))""",

@@ -21,6 +21,7 @@ class SmsReceivedReceiver : BroadcastReceiver() {
             val incomingSms = IncomingSms.fromMessages(
                 messages = Telephony.Sms.Intents.getMessagesFromIntent(intent),
                 receivedAtMillis = receivedAtMillis,
+                simSlot = SimSlotHelper.extractSimSlot(intent),
             )
             SmsDispatcher.dispatch(
                 context = context.applicationContext,

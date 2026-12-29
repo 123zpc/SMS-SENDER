@@ -81,4 +81,25 @@ interface SmsMessageDao {
 
     @Query("DELETE FROM sms_messages WHERE systemSmsId = :systemSmsId AND status = :status")
     fun deleteBySystemSmsIdAndStatus(systemSmsId: Long, status: String)
+
+    @Query("SELECT COUNT(*) FROM sms_messages WHERE status IN (:statuses)")
+    fun countByStatuses(statuses: List<String>): Int
+
+    @Query(
+        """
+        SELECT *
+        FROM sms_messages
+        WHERE status IN (:statuses)
+          AND attemptCount < :maxAttempts
+          AND receivedAtMillis >= :minReceivedAtMillis
+        ORDER BY receivedAtMillis ASC
+        LIMIT :limit
+        """,
+    )
+    fun getAutoRetryable(
+        statuses: List<String>,
+        maxAttempts: Int,
+        minReceivedAtMillis: Long,
+        limit: Int,
+    ): List<SmsMessageEntity>
 }

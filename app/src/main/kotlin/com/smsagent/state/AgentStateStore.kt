@@ -4,12 +4,6 @@ import android.content.Context
 import android.net.Uri
 import java.util.Locale
 
-data class NotificationDispatchState(
-    val messageCount: Int,
-    val messageSignature: Int,
-    val updatedAtMillis: Long,
-)
-
 object AgentStateStore {
 
     private const val PREFS_NAME = "sms_agent_state"
@@ -24,8 +18,8 @@ object AgentStateStore {
     private const val KEY_LAST_OBSERVED_SMS_ID = "last_observed_sms_id"
     private const val KEY_IGNORED_SMS_IDS = "ignored_sms_ids"
     private const val KEY_DISPATCH_TRACE_COUNTER = "dispatch_trace_counter"
-    private const val KEY_NOTIFICATION_STATE_PREFIX = "notification_dispatch_state:"
-    private const val NOTIFICATION_STATE_TTL_MILLIS = 6 * 60 * 60 * 1000L
+    private const val KEY_NOTIFICATION_FORWARD_ENABLED = "notification_forward_enabled"
+    private const val KEY_NOTIFICATION_ALLOWED_PACKAGES = "notification_allowed_packages"
     private const val DEFAULT_SCRIPT_TEST_SENDER = "10086"
     private const val DEFAULT_SCRIPT_TEST_BODY =
         "【示例通知】尊敬的用户，您尾号 8848 的账户收到一笔入账 128.50 元，流水号 642918。"
@@ -188,67 +182,26 @@ object AgentStateStore {
         return nextValue
     }
 
-    fun saveNotificationDispatchState(
-        context: Context,
-        slotKey: String,
-        state: NotificationDispatchState,
-    ): Boolean {
-        return prefs(context)
+    fun isNotificationForwardEnabled(context: Context): Boolean {
+        return prefs(context).getBoolean(KEY_NOTIFICATION_FORWARD_ENABLED, false)
+    }
+
+    fun setNotificationForwardEnabled(context: Context, enabled: Boolean) {
+        prefs(context)
             .edit()
-            .putString(notificationStateKey(slotKey), encodeNotificationState(state))
-            .commit()
+            .putBoolean(KEY_NOTIFICATION_FORWARD_ENABLED, enabled)
+            .apply()
     }
 
-    fun getNotificationDispatchState(
-        context: Context,
-        slotKey: String,
-    ): NotificationDispatchState? {
-        val prefs = prefs(context)
-        val storedValue = prefs.getString(notificationStateKey(slotKey), null) ?: return null
-        val state = decodeNotificationState(storedValue) ?: run {
-            clearNotificationDispatchState(context, slotKey)
-            return null
-        }
-        if (System.currentTimeMillis() - state.updatedAtMillis > NOTIFICATION_STATE_TTL_MILLIS) {
-            clearNotificationDispatchState(context, slotKey)
-            return null
-        }
-        return state
+    fun getNotificationAllowedPackages(context: Context): Set<String> {
+        return HashSet(prefs(context).getStringSet(KEY_NOTIFICATION_ALLOWED_PACKAGES, emptySet()).orEmpty())
     }
 
-    fun clearNotificationDispatchState(context: Context, slotKey: String): Boolean {
-        return prefs(context)
+    fun setNotificationAllowedPackages(context: Context, packages: Set<String>) {
+        prefs(context)
             .edit()
-            .remove(notificationStateKey(slotKey))
-            .commit()
-    }
-
-    private fun notificationStateKey(slotKey: String): String {
-        return KEY_NOTIFICATION_STATE_PREFIX + slotKey
-    }
-
-    private fun encodeNotificationState(state: NotificationDispatchState): String {
-        return listOf(
-            state.messageCount.toString(),
-            state.messageSignature.toString(),
-            state.updatedAtMillis.toString(),
-        ).joinToString(separator = "|")
-    }
-
-    private fun decodeNotificationState(value: String): NotificationDispatchState? {
-        val parts = value.split("|")
-        if (parts.size != 3) {
-            return null
-        }
-
-        val messageCount = parts[0].toIntOrNull() ?: return null
-        val messageSignature = parts[1].toIntOrNull() ?: return null
-        val updatedAtMillis = parts[2].toLongOrNull() ?: return null
-        return NotificationDispatchState(
-            messageCount = messageCount,
-            messageSignature = messageSignature,
-            updatedAtMillis = updatedAtMillis,
-        )
+            .putStringSet(KEY_NOTIFICATION_ALLOWED_PACKAGES, HashSet(packages))
+            .apply()
     }
 
     private fun prefs(context: Context) =

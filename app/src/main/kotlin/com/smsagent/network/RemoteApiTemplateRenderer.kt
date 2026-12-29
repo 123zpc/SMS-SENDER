@@ -15,6 +15,7 @@ object RemoteApiTemplateRenderer {
             sender = sms.sender,
             body = sms.body,
             time = TimeFormatter.format(sms.receivedAtMillis),
+            sim = sms.simLabel,
         )
     }
 
@@ -24,6 +25,7 @@ object RemoteApiTemplateRenderer {
         sender: String,
         body: String,
         time: String,
+        sim: String = "",
     ): String? {
         val trimmedTemplate = template.trim()
         if (trimmedTemplate.isBlank()) {
@@ -31,7 +33,7 @@ object RemoteApiTemplateRenderer {
         }
 
         return if (SmsTemplateFields.allTokens.any { token -> trimmedTemplate.contains(token) }) {
-            renderTemplateUrl(trimmedTemplate, title, sender, body, time)
+            renderTemplateUrl(trimmedTemplate, title, sender, body, time, sim)
         } else {
             renderLegacyBarkUrl(trimmedTemplate, title, body)
         }
@@ -43,12 +45,14 @@ object RemoteApiTemplateRenderer {
         sender: String,
         body: String,
         time: String,
+        sim: String,
     ): String? {
         val rendered = template
             .replace(SmsTemplateFields.TOKEN_TITLE, encode(title))
             .replace(SmsTemplateFields.TOKEN_SENDER, encode(sender))
             .replace(SmsTemplateFields.TOKEN_TIME, encode(time))
             .replace(SmsTemplateFields.TOKEN_BODY, encode(body))
+            .replace(SmsTemplateFields.TOKEN_SIM, encode(sim))
 
         return rendered.takeIf { it.toHttpUrlOrNull() != null }
     }

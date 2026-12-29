@@ -177,7 +177,7 @@ object CustomScriptEngine {
 
             val topLevelResult = cx.evaluateString(scope, script, SCRIPT_SOURCE_NAME, 1, null)
 
-            val entryFn = findEntryFunction(scope)
+            val entryFn = findEntryFunction(scope, sms.isNotification)
             val returnValue = if (entryFn != null) {
                 entryFn.call(cx, scope, scope, arrayOf(smsObj, ctxObj))
             } else {
@@ -302,8 +302,13 @@ object CustomScriptEngine {
         source: String,
     ): Scriptable {
         return cx.newObject(scope).apply {
+            ScriptableObject.putProperty(this, "type", sms.eventType)
             ScriptableObject.putProperty(this, "sender", sms.sender)
             ScriptableObject.putProperty(this, "body", sms.body)
+            ScriptableObject.putProperty(this, "simSlot", sms.simSlot ?: 0)
+            ScriptableObject.putProperty(this, "simLabel", sms.simLabel)
+            ScriptableObject.putProperty(this, "appPackage", sms.appPackage.orEmpty())
+            ScriptableObject.putProperty(this, "appName", sms.appName.orEmpty())
             ScriptableObject.putProperty(this, "timestamp", sms.receivedAtMillis.toDouble())
             ScriptableObject.putProperty(this, "time", TimeFormatter.format(sms.receivedAtMillis))
             ScriptableObject.putProperty(this, "source", source)
@@ -342,12 +347,14 @@ object CustomScriptEngine {
             val sender = overrides?.let { readOptionalString(it, "sender") } ?: sms.sender
             val body = overrides?.let { readOptionalString(it, "body") } ?: sms.body
             val time = overrides?.let { readOptionalString(it, "time") } ?: defaultTime
+            val sim = overrides?.let { readOptionalString(it, "sim") } ?: sms.simLabel
             return RemoteApiTemplateRenderer.render(
                 template = configuredApiUrl,
                 title = title,
                 sender = sender,
                 body = body,
                 time = time,
+                sim = sim,
             ) ?: throwApiError(
                 sandboxed,
                 LogCodes.ERR_INVALID_URL,
@@ -914,8 +921,13 @@ object CustomScriptEngine {
         }
     }
 
-    private fun findEntryFunction(scope: Scriptable): RhinoFunction? {
-        for (name in listOf("onSms", "handle", "main")) {
+    private fun findEntryFunction(scope: Scriptable, isNotification: Boolean): RhinoFunction? {
+        val candidates = if (isNotification) {
+            listOf("onNotification", "onSms", "onMessage", "handle", "main")
+        } else {
+            listOf("onSms", "onMessage", "handle", "main")
+        }
+        for (name in candidates) {
             val value = ScriptableObject.getProperty(scope, name)
             if (value is RhinoFunction) {
                 return value

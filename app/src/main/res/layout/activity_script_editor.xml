@@ -124,6 +124,18 @@
                         android:text="sms.time" />
 
                     <TextView
+                        android:id="@+id/snippetSmsSim"
+                        style="@style/AuroraCodeChip"
+                        android:layout_marginEnd="6dp"
+                        android:text="sms.simLabel" />
+
+                    <TextView
+                        android:id="@+id/snippetSmsType"
+                        style="@style/AuroraCodeChip"
+                        android:layout_marginEnd="6dp"
+                        android:text="sms.type" />
+
+                    <TextView
                         android:id="@+id/snippetWebhookSend"
                         style="@style/AuroraCodeChip"
                         android:layout_marginEnd="6dp"

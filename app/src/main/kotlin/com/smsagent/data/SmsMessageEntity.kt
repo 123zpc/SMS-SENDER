@@ -9,6 +9,7 @@ import androidx.room.PrimaryKey
     indices = [
         Index(value = ["messageHash", "receivedAtMillis"]),
         Index(value = ["status"]),
+        Index(value = ["systemSmsId"]),
     ],
 )
 data class SmsMessageEntity(
