@@ -800,9 +800,10 @@ class MainActivity : AppCompatActivity() {
             ),
         )
         liquidGlassNavBar.onTabSelected = { index ->
-            if (suppressTabSelectedCallback) return@onTabSelected
-            Haptics.tick(this)
-            switchTab(index, animate = true)
+            if (!suppressTabSelectedCallback) {
+                Haptics.tick(this)
+                switchTab(index, animate = true)
+            }
         }
     }
 
