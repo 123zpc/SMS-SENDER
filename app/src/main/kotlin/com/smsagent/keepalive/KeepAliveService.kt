@@ -15,6 +15,7 @@ import android.os.Looper
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.smsagent.MainActivity
+import com.smsagent.update.UpdatePreferences
 import com.smsagent.R
 import com.smsagent.observer.SmsObserver
 import com.smsagent.state.EventLogStore
@@ -180,6 +181,20 @@ class KeepAliveService : Service() {
             val appContext = context.applicationContext
             appContext.stopService(Intent(appContext, KeepAliveService::class.java))
             Handler(Looper.getMainLooper()).postDelayed({ start(appContext) }, 500)
+        }
+
+        /**
+         * 应用刚更新完（版本号变了）时调用：保活服务先停再启动，
+         * 通知栏图标强制重新读一次新 APK 里的图标，不用手动点刷新、不用重启手机。
+         * 返回 true 表示已处理（调用方不用再正常启动服务）。
+         */
+        fun refreshIfUpdated(context: Context): Boolean {
+            val current = UpdatePreferences.currentVersionCode(context)
+            val lastSeen = UpdatePreferences.getLastSeenVersionCode(context)
+            UpdatePreferences.setLastSeenVersionCode(context, current)
+            if (lastSeen == 0L || lastSeen == current) return false
+            refreshNotification(context)
+            return true
         }
     }
 }

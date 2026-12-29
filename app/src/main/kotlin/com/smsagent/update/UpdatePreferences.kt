@@ -1,6 +1,7 @@
 package com.smsagent.update
 
 import android.content.Context
+import android.os.Build
 
 object UpdatePreferences {
 
@@ -11,6 +12,7 @@ object UpdatePreferences {
     private const val KEY_CACHED_ETAG = "cached_etag"
     private const val KEY_CACHED_BODY = "cached_body"
     private const val KEY_RATE_LIMIT_RESET_AT = "rate_limit_reset_at"
+    private const val KEY_LAST_SEEN_VERSION_CODE = "last_seen_version_code"
     private const val AUTO_CHECK_INTERVAL_MILLIS = 12 * 60 * 60 * 1000L
     const val MANUAL_MIN_INTERVAL_MILLIS = 30 * 60 * 1000L
 
@@ -77,6 +79,29 @@ object UpdatePreferences {
         if (last <= 0L) return false
         val elapsed = System.currentTimeMillis() - last
         return elapsed in 0 until MANUAL_MIN_INTERVAL_MILLIS
+    }
+
+    /** 上次启动时记下的版本号（0 表示从没记过，即首次安装）。 */
+    fun getLastSeenVersionCode(context: Context): Long {
+        return prefs(context).getLong(KEY_LAST_SEEN_VERSION_CODE, 0L)
+    }
+
+    fun setLastSeenVersionCode(context: Context, code: Long) {
+        prefs(context).edit().putLong(KEY_LAST_SEEN_VERSION_CODE, code).apply()
+    }
+
+    @Suppress("DEPRECATION")
+    fun currentVersionCode(context: Context): Long {
+        return try {
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.longVersionCode
+            } else {
+                info.versionCode.toLong()
+            }
+        } catch (_: Exception) {
+            0L
+        }
     }
 
     private fun prefs(context: Context) =

@@ -106,8 +106,6 @@
     <string name="label_check_update">检查更新</string>
     <string name="label_auto_check_update">启动时自动检查</string>
     <string name="label_haptics">触感反馈</string>
-    <string name="label_refresh_notification_icon">刷新通知图标</string>
-    <string name="notification_icon_refreshed">通知图标已刷新</string>
     <string name="label_github_repo">GitHub 仓库</string>
     <string name="label_license">开源协议</string>
     <string name="value_license">MIT License</string>

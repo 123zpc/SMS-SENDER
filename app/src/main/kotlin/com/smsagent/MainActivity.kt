@@ -171,7 +171,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var batteryOptRow: View
     private lateinit var batteryOptBadge: TextView
     private lateinit var autoStartRow: View
-    private lateinit var refreshNotificationIconRow: View
     private lateinit var miuiSmsPermissionCard: View
     private lateinit var openMiuiRow: View
     private lateinit var miuiNotificationSmsValue: TextView
@@ -217,7 +216,11 @@ class MainActivity : AppCompatActivity() {
 
         requestRequiredPermissionsIfNeeded()
         KeepAliveWorker.schedule(this)
-        KeepAliveService.start(this)
+        // 刚更新完（版本号变了）：保活服务先停再启动，通知栏图标强制重新读一次
+        // 新 APK 里的图标，不用手动点刷新、不用重启手机。平时走正常启动。
+        if (!KeepAliveService.refreshIfUpdated(this)) {
+            KeepAliveService.start(this)
+        }
 
         // 系统外观切换（深色/浅色）会重建 Activity；不记 tab 的话每次重建都回配置页。
         val startTab = savedInstanceState?.getInt(KEY_CURRENT_TAB, TAB_CONFIG) ?: TAB_CONFIG
@@ -395,7 +398,6 @@ class MainActivity : AppCompatActivity() {
         batteryOptRow = findViewById(R.id.batteryOptRow)
         batteryOptBadge = findViewById(R.id.batteryOptBadge)
         autoStartRow = findViewById(R.id.autoStartRow)
-        refreshNotificationIconRow = findViewById(R.id.refreshNotificationIconRow)
         miuiSmsPermissionCard = findViewById(R.id.miuiSmsPermissionCard)
         openMiuiRow = findViewById(R.id.openMiuiRow)
         miuiNotificationSmsValue = findViewById(R.id.miuiNotificationSmsValue)
@@ -752,15 +754,8 @@ class MainActivity : AppCompatActivity() {
             Haptics.tick(this)
             BatteryOptimizationHelper.openRomAutoStartSettings(this)
         }
-        // 刷新通知图标：先停保活服务（旧通知消失），再启动（用当前图标重发）。
-        refreshNotificationIconRow.setOnClickListener {
-            Haptics.tick(this)
-            KeepAliveService.refreshNotification(this)
-            Toast.makeText(this, R.string.notification_icon_refreshed, Toast.LENGTH_SHORT).show()
-        }
         MotionUtils.attachPressSpring(batteryOptRow)
         MotionUtils.attachPressSpring(autoStartRow)
-        MotionUtils.attachPressSpring(refreshNotificationIconRow)
 
         githubRow.setOnClickListener { Haptics.tick(this); openUrl(UpdateChecker.REPO_URL) }
         MotionUtils.attachPressSpring(githubRow)

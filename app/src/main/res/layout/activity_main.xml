@@ -1492,38 +1492,6 @@
 
                         </LinearLayout>
 
-                        <View
-                            style="@style/AuroraDivider"
-                            android:layout_marginHorizontal="16dp" />
-
-                        <LinearLayout
-                            android:id="@+id/refreshNotificationIconRow"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:foreground="@drawable/rounded_ripple"
-                            android:gravity="center_vertical"
-                            android:minHeight="48dp"
-                            android:orientation="horizontal"
-                            android:paddingHorizontal="16dp"
-                            android:paddingVertical="10dp">
-
-                            <TextView
-                                style="@style/AuroraRowTitle"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="@string/label_refresh_notification_icon" />
-
-                            <TextView
-                                style="@style/AuroraRowValue"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginEnd="6dp"
-                                android:text="刷新" />
-
-                        </LinearLayout>
                     </LinearLayout>
 
                     <!-- 更多 -->
