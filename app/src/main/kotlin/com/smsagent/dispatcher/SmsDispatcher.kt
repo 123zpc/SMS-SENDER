@@ -9,10 +9,13 @@ import com.smsagent.data.SmsMessageDao
 import com.smsagent.data.SmsMessageEntity
 import com.smsagent.network.BarkForwardClient
 import com.smsagent.network.BarkForwardResult
+import com.smsagent.script.CustomScriptEngine
 import com.smsagent.sms.IncomingSms
 import com.smsagent.sms.SmsForwardMetadata
 import com.smsagent.state.AgentStateStore
+import com.smsagent.state.ErrorTranslator
 import com.smsagent.state.EventLogStore
+import com.smsagent.state.LogCodes
 import com.smsagent.util.ProcessNameProvider
 import com.smsagent.worker.SmsRetryWorker
 import java.util.concurrent.Executors
@@ -22,7 +25,7 @@ object SmsDispatcher {
 
     private const val TAG = "SmsDispatcher"
     private const val DEDUP_WINDOW_MILLIS = 30_000L
-    private const val WAKE_LOCK_TIMEOUT_MILLIS = 15_000L
+    private const val WAKE_LOCK_TIMEOUT_MILLIS = 25_000L
     private const val RETRY_BATCH_SIZE = 50
 
     private val executor = Executors.newSingleThreadExecutor { runnable ->
@@ -44,8 +47,9 @@ object SmsDispatcher {
                 Log.e(TAG, "短信调度失败：${formatTraceLabel(traceId)} source=$source", throwable)
                 EventLogStore.append(
                     appContext,
-                    "SmsDispatcher",
-                    "${formatTraceLabel(traceId)} 调度异常：source=$source，error=${throwable.javaClass.name}",
+                    "失败",
+                    LogCodes.ERR_DISPATCH,
+                    "处理来自 ${sms.sender} 的短信时发生内部异常，未能完成转发",
                 )
             } finally {
                 onComplete?.invoke()
@@ -60,15 +64,20 @@ object SmsDispatcher {
             statuses = listOf(SmsForwardStatus.PENDING, SmsForwardStatus.FAILED),
             limit = RETRY_BATCH_SIZE,
         )
+        if (messages.isEmpty()) {
+            return 0
+        }
 
         var successCount = 0
+        var skippedCount = 0
         var failureCount = 0
         messages.forEach { entity ->
             val traceId = AgentStateStore.nextDispatchTraceId(appContext)
             EventLogStore.append(
                 appContext,
-                "RetryWorker",
-                "${formatTraceLabel(traceId)} 开始补发：dbId=${entity.id}，sender=${entity.sender}，attempt=${entity.attemptCount + 1}",
+                "补发",
+                LogCodes.RETRY_ATTEMPT,
+                "正在第 ${entity.attemptCount + 1} 次补发来自 ${entity.sender} 的短信",
             )
             val result = forwardStoredMessage(
                 context = appContext,
@@ -77,17 +86,23 @@ object SmsDispatcher {
                 source = SmsSource.RETRY_WORKER,
                 traceId = traceId,
             )
-            if (result.successful) {
-                successCount += 1
-            } else {
-                failureCount += 1
+            when {
+                result.skipped -> skippedCount += 1
+                result.successful -> successCount += 1
+                else -> failureCount += 1
             }
         }
 
+        val summary = buildString {
+            append("补发完成：共 ${messages.size} 条，成功 $successCount 条")
+            if (skippedCount > 0) append("，已忽略 $skippedCount 条")
+            if (failureCount > 0) append("，仍未送达 $failureCount 条")
+        }
         EventLogStore.append(
             appContext,
-            "RetryWorker",
-            "补发完成：success=$successCount，failed=$failureCount，total=${messages.size}",
+            "补发",
+            LogCodes.RETRY_DONE,
+            summary,
         )
         return messages.size
     }
@@ -99,15 +114,36 @@ object SmsDispatcher {
         
         AgentStateStore.saveLastTriggerTime(context, sms.receivedAtMillis)
 
-        // 1. 如果是来自内容观测者 ContentObserver (带有 systemSmsId)
-        if (sms.systemSmsId != null) {
+        // 1. 如果是来自内容观测者 ContentObserver (带有 systemSmsId)；手动转发直接执行
+        if (sms.systemSmsId != null && source != SmsSource.MANUAL) {
+            if (AgentStateStore.isSmsIgnored(context, sms.systemSmsId)) {
+                EventLogStore.append(
+                    context,
+                    "去重",
+                    LogCodes.FORWARD_DEDUP,
+                    "来自 ${sms.sender} 的短信已手动忽略，跳过发送",
+                )
+                return
+            }
             val existingBySystemId = dao.getBySystemSmsId(sms.systemSmsId)
             if (existingBySystemId != null) {
-                if (existingBySystemId.status == SmsForwardStatus.SENT) {
-                    EventLogStore.append(context, "SmsDispatcher", "${formatTraceLabel(traceId)} Observer跳过：系统短信ID ${sms.systemSmsId} 已经推送成功")
+                if (existingBySystemId.status == SmsForwardStatus.SENT ||
+                    existingBySystemId.status == SmsForwardStatus.SKIPPED
+                ) {
+                    EventLogStore.append(
+                        context,
+                        "去重",
+                        LogCodes.FORWARD_DEDUP,
+                        "来自 ${sms.sender} 的短信已处理过（${ErrorTranslator.statusLabel(existingBySystemId.status)}），跳过重复发送",
+                    )
                     return
                 } else {
-                    EventLogStore.append(context, "SmsDispatcher", "${formatTraceLabel(traceId)} Observer补发：系统短信ID ${sms.systemSmsId} 未发送成功，当前状态为 ${existingBySystemId.status}")
+                    EventLogStore.append(
+                        context,
+                        "补发",
+                        LogCodes.RETRY_UNFINISHED,
+                        "检测到来自 ${sms.sender} 的短信此前未送达，正在重新发送",
+                    )
                     forwardStoredMessage(context, dao, existingBySystemId, source, traceId)
                     return
                 }
@@ -119,13 +155,24 @@ object SmsDispatcher {
             if (matchedEntity != null) {
                 // 将当时没有绑定系统 ID 的记录进行绑定
                 dao.updateSystemSmsId(matchedEntity.id, sms.systemSmsId, currentTimeMillis)
-                EventLogStore.append(context, "SmsDispatcher", "${formatTraceLabel(traceId)} Observer关联：匹配到最近的广播记录 dbId=${matchedEntity.id}，更新系统ID为 ${sms.systemSmsId}")
-                
-                if (matchedEntity.status == SmsForwardStatus.SENT) {
-                    EventLogStore.append(context, "SmsDispatcher", "${formatTraceLabel(traceId)} Observer跳过：关联的记录已推送成功")
+
+                if (matchedEntity.status == SmsForwardStatus.SENT ||
+                    matchedEntity.status == SmsForwardStatus.SKIPPED
+                ) {
+                    EventLogStore.append(
+                        context,
+                        "去重",
+                        LogCodes.FORWARD_DEDUP,
+                        "来自 ${sms.sender} 的短信已处理过（${ErrorTranslator.statusLabel(matchedEntity.status)}），跳过重复发送",
+                    )
                     return
                 } else {
-                    EventLogStore.append(context, "SmsDispatcher", "${formatTraceLabel(traceId)} Observer补发：关联的记录未推送，当前状态为 ${matchedEntity.status}")
+                    EventLogStore.append(
+                        context,
+                        "补发",
+                        LogCodes.RETRY_UNFINISHED,
+                        "检测到来自 ${sms.sender} 的短信此前未送达，正在重新发送",
+                    )
                     val updatedEntity = matchedEntity.copy(systemSmsId = sms.systemSmsId, updatedAtMillis = currentTimeMillis)
                     forwardStoredMessage(context, dao, updatedEntity, source, traceId)
                     return
@@ -144,8 +191,22 @@ object SmsDispatcher {
             val recentMessages = dao.getRecentMessages(currentTimeMillis - DEDUP_WINDOW_MILLIS)
             val matchedEntity = findMatchedMessage(sms, recentMessages)
             if (matchedEntity != null) {
-                EventLogStore.append(context, "SmsDispatcher", "${formatTraceLabel(traceId)} 广播去重：最近已有匹配记录 dbId=${matchedEntity.id}，当前状态为 ${matchedEntity.status}")
-                if (matchedEntity.status != SmsForwardStatus.SENT) {
+                if (matchedEntity.status == SmsForwardStatus.SENT ||
+                    matchedEntity.status == SmsForwardStatus.SKIPPED
+                ) {
+                    EventLogStore.append(
+                        context,
+                        "去重",
+                        LogCodes.FORWARD_DEDUP,
+                        "来自 ${sms.sender} 的短信刚刚已处理过（${ErrorTranslator.statusLabel(matchedEntity.status)}），跳过重复发送",
+                    )
+                } else {
+                    EventLogStore.append(
+                        context,
+                        "补发",
+                        LogCodes.RETRY_UNFINISHED,
+                        "检测到来自 ${sms.sender} 的短信此前未送达，正在重新发送",
+                    )
                     forwardStoredMessage(context, dao, matchedEntity, source, traceId)
                 }
                 return
@@ -179,12 +240,6 @@ object SmsDispatcher {
         val id = dao.insert(entity)
         val storedMessage = entity.copy(id = id)
 
-        EventLogStore.append(
-            context,
-            "SmsDispatcher",
-            "${formatTraceLabel(traceId)} 已入库：dbId=$id，source=$source，sender=${sms.sender}，systemSmsId=${sms.systemSmsId ?: "NULL"}"
-        )
-
         forwardStoredMessage(
             context = context,
             dao = dao,
@@ -196,16 +251,9 @@ object SmsDispatcher {
 
     private fun findMatchedMessage(sms: IncomingSms, recentMessages: List<SmsMessageEntity>): SmsMessageEntity? {
         if (recentMessages.isEmpty()) return null
-        val smsCode = sms.verificationCode
         
         return recentMessages.firstOrNull { msg ->
-            // 1. 如果都有验证码且相同，则是同一条短信
-            val msgCode = com.smsagent.sms.VerificationCodeExtractor.extract(msg.body)
-            if (smsCode.isNotBlank() && msgCode.isNotBlank() && smsCode == msgCode) {
-                return@firstOrNull true
-            }
-            
-            // 2. 如果正文忽略空格后完全相同，或同一发件人且较短正文足够长时存在包含关系（避免空串/短词误去重）
+            // 1. 如果正文忽略空格后完全相同，或同一发件人且较短正文足够长时存在包含关系（避免空串/短词误去重）
             val cleanSmsBody = sms.body.replace("\\s".toRegex(), "").lowercase()
             val cleanMsgBody = msg.body.replace("\\s".toRegex(), "").lowercase()
             if (cleanSmsBody.isNotEmpty() && cleanMsgBody.isNotEmpty()) {
@@ -257,76 +305,130 @@ object SmsDispatcher {
             body = entity.body,
             receivedAtMillis = entity.receivedAtMillis,
         )
-        val remoteApiTemplate = AgentStateStore.getRemoteApiTemplate(context)
-        val metadata = SmsForwardMetadata(
-            traceId = traceId,
-            receivedAtMillis = sms.receivedAtMillis,
-            pid = android.os.Process.myPid(),
-            processName = ProcessNameProvider.getProcessName(context),
-        )
+        val useScript = AgentStateStore.isCustomScriptEnabled(context)
+        val modeLabel = if (useScript) "自定义脚本" else "Webhook 模板"
+        val sourceLabel = ErrorTranslator.sourceLabel(source)
         EventLogStore.append(
             context,
-            "SmsDispatcher",
-            "${formatTraceLabel(traceId)} 开始发送：dbId=${entity.id}，source=$source，title=${sms.title}",
+            "短信",
+            LogCodes.SMS_RECEIVED,
+            "收到来自 ${sms.sender} 的短信（$sourceLabel），准备通过 $modeLabel 转发",
         )
 
-        val result = if (remoteApiTemplate.isBlank()) {
-            BarkForwardResult(
-                successful = false,
-                message = "未配置远程 API 模板",
-                durationMillis = 0L,
-            )
+        val result = if (useScript) {
+            val script = AgentStateStore.getCustomScript(context)
+            val apiUrl = AgentStateStore.getRemoteApiTemplate(context)
+            if (script.isBlank()) {
+                BarkForwardResult(
+                    successful = false,
+                    message = "尚未编写自定义脚本，请前往配置页编辑并保存",
+                    durationMillis = 0L,
+                    logCode = LogCodes.ERR_SCRIPT_EMPTY,
+                )
+            } else {
+                val scriptResult = runWithWakeLock(context) {
+                    CustomScriptEngine.execute(
+                        script = script,
+                        sms = sms,
+                        source = source,
+                        configuredApiUrl = apiUrl,
+                        dryRun = false,
+                    )
+                }
+                scriptResult.logs.take(10).forEach { line ->
+                    EventLogStore.append(
+                        context,
+                        "脚本",
+                        LogCodes.SCRIPT_LOG,
+                        "脚本输出（来自 ${sms.sender}）：$line",
+                    )
+                }
+                scriptResult.toForwardResult()
+            }
         } else {
-            forwardWithWakeLock(context, remoteApiTemplate, sms, metadata)
+            val remoteApiTemplate = AgentStateStore.getRemoteApiTemplate(context)
+            val metadata = SmsForwardMetadata(
+                traceId = traceId,
+                receivedAtMillis = sms.receivedAtMillis,
+                pid = android.os.Process.myPid(),
+                processName = ProcessNameProvider.getProcessName(context),
+            )
+            if (remoteApiTemplate.isBlank()) {
+                BarkForwardResult(
+                    successful = false,
+                    message = "尚未配置 Webhook 转发地址，请前往配置页填写并保存",
+                    durationMillis = 0L,
+                    logCode = LogCodes.ERR_API_UNCONFIGURED,
+                )
+            } else {
+                runWithWakeLock(context) {
+                    BarkForwardClient.forwardSmsSync(
+                        remoteApiTemplate = remoteApiTemplate,
+                        sms = sms,
+                        metadata = metadata,
+                    )
+                }
+            }
         }
 
-        val nextStatus = if (result.successful) SmsForwardStatus.SENT else SmsForwardStatus.FAILED
+        val nextStatus = when {
+            result.skipped -> SmsForwardStatus.SKIPPED
+            result.successful -> SmsForwardStatus.SENT
+            else -> SmsForwardStatus.FAILED
+        }
+        val dbError = when {
+            result.successful -> null
+            result.skipped -> result.message
+            else -> "[${result.logCode}] ${result.message}"
+        }
         dao.updateForwardState(
             id = entity.id,
             status = nextStatus,
-            lastError = result.message.takeUnless { result.successful },
+            lastError = dbError,
             attemptIncrement = 1,
             updatedAtMillis = System.currentTimeMillis(),
         )
 
         AgentStateStore.saveLastForwardResult(context, result.displayText())
-        EventLogStore.append(
-            context,
-            if (result.successful) "成功" else "失败",
-            "${formatTraceLabel(traceId)} 发送完成：source=$source，dbId=${entity.id}，sender=${entity.sender}，${result.displayText()}",
-        )
+        when {
+            result.skipped -> EventLogStore.append(
+                context,
+                "已忽略",
+                LogCodes.FORWARD_SKIPPED,
+                "来自 ${entity.sender} 的短信已被脚本忽略：${result.message}（耗时 ${result.durationMillis}ms）",
+            )
+            result.successful -> EventLogStore.append(
+                context,
+                "成功",
+                LogCodes.FORWARD_SUCCESS,
+                "来自 ${entity.sender} 的短信转发成功（$modeLabel，${result.message}，耗时 ${result.durationMillis}ms）",
+            )
+            else -> EventLogStore.append(
+                context,
+                "失败",
+                result.logCode,
+                "来自 ${entity.sender} 的短信转发失败（$modeLabel，耗时 ${result.durationMillis}ms）：${result.message}",
+            )
+        }
 
-        if (!result.successful && remoteApiTemplate.isNotBlank()) {
+        if (!result.successful && !result.skipped && AgentStateStore.isForwardingConfigured(context)) {
             SmsRetryWorker.enqueueOnConnected(context)
         }
 
         return result
     }
 
-    private fun forwardWithWakeLock(
-        context: Context,
-        remoteApiTemplate: String,
-        sms: IncomingSms,
-        metadata: SmsForwardMetadata,
-    ): BarkForwardResult {
+    private fun <T> runWithWakeLock(context: Context, block: () -> T): T {
         val powerManager = context.getSystemService(PowerManager::class.java)
-            ?: return BarkForwardClient.forwardSmsSync(
-                remoteApiTemplate = remoteApiTemplate,
-                sms = sms,
-                metadata = metadata,
-            )
+            ?: return block()
         val wakeLock = powerManager.newWakeLock(
             PowerManager.PARTIAL_WAKE_LOCK,
             "SmsAgent:ForwardSms",
         )
 
-        try {
+        return try {
             wakeLock.acquire(WAKE_LOCK_TIMEOUT_MILLIS)
-            return BarkForwardClient.forwardSmsSync(
-                remoteApiTemplate = remoteApiTemplate,
-                sms = sms,
-                metadata = metadata,
-            )
+            block()
         } finally {
             if (wakeLock.isHeld) {
                 runCatching { wakeLock.release() }

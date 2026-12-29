@@ -4,6 +4,8 @@ import android.os.SystemClock
 import android.util.Log
 import com.smsagent.sms.IncomingSms
 import com.smsagent.sms.SmsForwardMetadata
+import com.smsagent.state.ErrorTranslator
+import com.smsagent.state.LogCodes
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
@@ -32,8 +34,9 @@ object BarkForwardClient {
         if (requestUrl == null) {
             val result = BarkForwardResult(
                 successful = false,
-                message = "远程 API 模板无效",
+                message = "转发地址格式不正确，请检查是否以 http:// 或 https:// 开头",
                 durationMillis = 0L,
+                logCode = LogCodes.ERR_INVALID_URL,
             )
             Log.w(TAG, metadata.logLine(result.message, result.durationMillis))
             return result
@@ -47,28 +50,42 @@ object BarkForwardClient {
 
         return try {
             client.newCall(request).execute().use { response ->
-                val result = BarkForwardResult(
-                    successful = response.isSuccessful,
-                    message = "HTTP ${response.code} ${response.message}",
-                    durationMillis = elapsedMillis(startedAtNanos),
-                )
+                val duration = elapsedMillis(startedAtNanos)
+                val result = if (response.isSuccessful) {
+                    BarkForwardResult(
+                        successful = true,
+                        message = "接口返回 ${response.code}",
+                        durationMillis = duration,
+                        logCode = LogCodes.FORWARD_SUCCESS,
+                    )
+                } else {
+                    val classified = ErrorTranslator.classifyHttpStatus(response.code)
+                    BarkForwardResult(
+                        successful = false,
+                        message = classified.message,
+                        durationMillis = duration,
+                        logCode = classified.code,
+                    )
+                }
 
                 if (response.isSuccessful) {
                     Log.i(TAG, "SMS Forward Success")
-                    Log.i(TAG, metadata.logLine(result.message, result.durationMillis))
+                    Log.i(TAG, metadata.logLine("HTTP ${response.code}", result.durationMillis))
                 } else {
-                    Log.w(TAG, metadata.logLine(result.message, result.durationMillis))
+                    Log.w(TAG, metadata.logLine("HTTP ${response.code} ${response.message}", result.durationMillis))
                 }
 
                 result
             }
         } catch (throwable: Throwable) {
+            val classified = ErrorTranslator.classifyNetworkError(throwable)
             val result = BarkForwardResult(
                 successful = false,
-                message = "异常：${throwable.javaClass.name}",
+                message = classified.message,
                 durationMillis = elapsedMillis(startedAtNanos),
+                logCode = classified.code,
             )
-            Log.e(TAG, metadata.logLine(result.message, result.durationMillis), throwable)
+            Log.e(TAG, metadata.logLine(throwable.javaClass.name, result.durationMillis), throwable)
             result
         }
     }

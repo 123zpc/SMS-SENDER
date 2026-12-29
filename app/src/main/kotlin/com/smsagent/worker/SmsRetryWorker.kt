@@ -12,6 +12,7 @@ import androidx.work.Worker
 import androidx.work.WorkerParameters
 import com.smsagent.dispatcher.SmsDispatcher
 import com.smsagent.state.EventLogStore
+import com.smsagent.state.LogCodes
 import java.util.concurrent.TimeUnit
 
 class SmsRetryWorker(
@@ -28,8 +29,9 @@ class SmsRetryWorker(
             Log.e(TAG, "Retry worker failed", throwable)
             EventLogStore.append(
                 applicationContext,
-                "RetryWorker",
-                "补发任务异常：${throwable.javaClass.name}",
+                "失败",
+                LogCodes.ERR_RETRY_WORKER,
+                "后台补发任务执行异常，稍后将自动重试",
             )
             if (runAttemptCount < MAX_RETRY_ATTEMPTS) {
                 Result.retry()
@@ -63,7 +65,12 @@ class SmsRetryWorker(
                 ExistingWorkPolicy.KEEP,
                 request,
             )
-            EventLogStore.append(context, "RetryWorker", "已注册网络恢复补发任务")
+            EventLogStore.append(
+                context,
+                "补发",
+                LogCodes.RETRY_SCHEDULED,
+                "转发未成功，已预约在网络恢复后自动重发",
+            )
         }
     }
 }

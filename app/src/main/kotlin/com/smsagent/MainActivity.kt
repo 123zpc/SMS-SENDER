@@ -33,13 +33,16 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import android.graphics.Rect
+import android.graphics.Typeface
+import android.view.Gravity
+import android.view.inputmethod.EditorInfo
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.liquidglass.LiquidGlassTabBar
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import com.smsagent.data.SmsAgentDatabase
@@ -48,14 +51,16 @@ import com.smsagent.dispatcher.SmsDispatcher
 import com.smsagent.dispatcher.SmsSource
 import com.smsagent.keepalive.KeepAliveService
 import com.smsagent.sms.IncomingSms
-import com.smsagent.sms.VerificationCodeExtractor
 import com.smsagent.state.AgentStateStore
+import com.smsagent.ui.AuroraDialogs
 import com.smsagent.ui.Haptics
 import com.smsagent.state.EventLogStore
+import com.smsagent.state.LogCodes
 import com.smsagent.ui.AntigravityParticleView
 import com.smsagent.ui.AppleLiquidGlassTabBar
 import com.smsagent.ui.AuroraBackgroundView
 import com.smsagent.ui.HourlyBarChartView
+import com.smsagent.ui.LogFormatter
 import com.smsagent.ui.MotionUtils
 import com.smsagent.ui.SparklineAreaView
 import com.smsagent.ui.ThemePreferences
@@ -122,6 +127,15 @@ class MainActivity : AppCompatActivity() {
     private lateinit var retryFailedBar: View
     private lateinit var retryFailedText: TextView
     private lateinit var retryFailedButton: TextView
+    private lateinit var modeTemplateBtn: TextView
+    private lateinit var modeScriptBtn: TextView
+    private lateinit var webhookTemplatePanel: View
+    private lateinit var customScriptPanel: View
+    private lateinit var scriptStatusBadge: TextView
+    private lateinit var scriptPreviewCard: View
+    private lateinit var scriptPreviewText: TextView
+    private lateinit var openScriptEditorButton: MaterialButton
+    private lateinit var sendScriptTestButton: MaterialButton
     private lateinit var barkApiInputLayout: TextInputLayout
     private lateinit var barkApiInput: TextInputEditText
     private lateinit var saveBarkApiButton: MaterialButton
@@ -144,6 +158,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var loadingProgress: ProgressBar
     private lateinit var selectedCountText: TextView
     private lateinit var forwardPillContainer: View
+    private lateinit var ignoreSelectedButton: MaterialButton
     private lateinit var forwardSelectedButton: MaterialButton
     private lateinit var historyAdapter: SmsHistoryAdapter
     private var allSmsItems: List<SmsHistoryItem> = emptyList()
@@ -157,6 +172,7 @@ class MainActivity : AppCompatActivity() {
     // Tab 2: Console
     private lateinit var logChartTotalBadge: TextView
     private lateinit var hourlyBarChartView: HourlyBarChartView
+    private lateinit var consoleScroll: ScrollView
     private lateinit var consoleOutput: TextView
     private lateinit var consoleInput: EditText
     private lateinit var appendInputButton: MaterialButton
@@ -184,7 +200,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var checkUpdateRow: View
     private lateinit var updateCheckSpinner: ProgressBar
     private lateinit var updateStatusBadge: TextView
+    private lateinit var autoCheckUpdateRow: View
     private lateinit var autoCheckUpdateSwitch: Switch
+    private lateinit var hapticsRow: View
     private lateinit var hapticsSwitch: Switch
     private lateinit var githubRow: View
 
@@ -360,6 +378,15 @@ class MainActivity : AppCompatActivity() {
         retryFailedBar = findViewById(R.id.retryFailedBar)
         retryFailedText = findViewById(R.id.retryFailedText)
         retryFailedButton = findViewById(R.id.retryFailedButton)
+        modeTemplateBtn = findViewById(R.id.modeTemplateBtn)
+        modeScriptBtn = findViewById(R.id.modeScriptBtn)
+        webhookTemplatePanel = findViewById(R.id.webhookTemplatePanel)
+        customScriptPanel = findViewById(R.id.customScriptPanel)
+        scriptStatusBadge = findViewById(R.id.scriptStatusBadge)
+        scriptPreviewCard = findViewById(R.id.scriptPreviewCard)
+        scriptPreviewText = findViewById(R.id.scriptPreviewText)
+        openScriptEditorButton = findViewById(R.id.openScriptEditorButton)
+        sendScriptTestButton = findViewById(R.id.sendScriptTestButton)
         barkApiInputLayout = findViewById(R.id.barkApiInputLayout)
         barkApiInput = findViewById(R.id.barkApiInput)
         saveBarkApiButton = findViewById(R.id.saveBarkApiButton)
@@ -382,11 +409,13 @@ class MainActivity : AppCompatActivity() {
         loadingProgress = findViewById(R.id.loadingProgress)
         selectedCountText = findViewById(R.id.selectedCountText)
         forwardPillContainer = findViewById(R.id.forwardPillContainer)
+        ignoreSelectedButton = findViewById(R.id.ignoreSelectedButton)
         forwardSelectedButton = findViewById(R.id.forwardSelectedButton)
 
         // Console
         logChartTotalBadge = findViewById(R.id.logChartTotalBadge)
         hourlyBarChartView = findViewById(R.id.hourlyBarChartView)
+        consoleScroll = findViewById(R.id.consoleScroll)
         consoleOutput = findViewById(R.id.consoleOutput)
         consoleInput = findViewById(R.id.consoleInput)
         appendInputButton = findViewById(R.id.appendInputButton)
@@ -414,7 +443,9 @@ class MainActivity : AppCompatActivity() {
         checkUpdateRow = findViewById(R.id.checkUpdateRow)
         updateCheckSpinner = findViewById(R.id.updateCheckSpinner)
         updateStatusBadge = findViewById(R.id.updateStatusBadge)
+        autoCheckUpdateRow = findViewById(R.id.autoCheckUpdateRow)
         autoCheckUpdateSwitch = findViewById(R.id.autoCheckUpdateSwitch)
+        hapticsRow = findViewById(R.id.hapticsRow)
         hapticsSwitch = findViewById(R.id.hapticsSwitch)
         githubRow = findViewById(R.id.githubRow)
     }
@@ -449,20 +480,50 @@ class MainActivity : AppCompatActivity() {
             }
             override fun afterTextChanged(s: Editable?) = Unit
         })
-        saveBarkApiButton.setOnClickListener { Haptics.tick(this); saveBarkApiUrl() }
-        sendTestForwardButton.setOnClickListener { Haptics.tick(this); sendTestForward() }
-        retryFailedButton.setOnClickListener { Haptics.tick(this); retryFailedMessagesNow() }
+        saveBarkApiButton.setOnClickListener { saveBarkApiUrl() }
+        sendTestForwardButton.setOnClickListener { sendTestForward() }
+        sendScriptTestButton.setOnClickListener { sendTestForward() }
+        modeTemplateBtn.setOnClickListener { setForwardMode(useScript = false) }
+        modeScriptBtn.setOnClickListener { setForwardMode(useScript = true) }
+        openScriptEditorButton.setOnClickListener {
+            Haptics.tick(this)
+            openScriptEditor()
+        }
+        scriptPreviewCard.setOnClickListener {
+            Haptics.tick(this)
+            openScriptEditor()
+        }
+        retryFailedButton.setOnClickListener { retryFailedMessagesNow() }
         openAppSettingsRow.setOnClickListener { Haptics.tick(this); openAppSettings() }
 
+        statusPill.setOnClickListener {
+            Haptics.tick(this)
+            when {
+                !hasReceiveSmsPermission() || !hasReadSmsPermission() || !hasPostNotificationsPermission() ->
+                    requestRequiredPermissionsIfNeeded()
+                !AgentStateStore.isForwardingConfigured(this) -> {
+                    if (AgentStateStore.isCustomScriptEnabled(this)) {
+                        openScriptEditor()
+                    } else {
+                        barkApiInput.requestFocus()
+                    }
+                }
+                else ->
+                    Toast.makeText(this, "短信监听服务运行中", Toast.LENGTH_SHORT).show()
+            }
+        }
+        MotionUtils.attachPressSpring(statusPill, pressedScale = 0.95f)
         MotionUtils.attachPressSpring(saveBarkApiButton)
         MotionUtils.attachPressSpring(sendTestForwardButton)
+        MotionUtils.attachPressSpring(openScriptEditorButton)
+        MotionUtils.attachPressSpring(sendScriptTestButton)
+        MotionUtils.attachPressSpring(scriptPreviewCard, pressedScale = 0.985f)
         MotionUtils.attachPressSpring(retryFailedButton)
-        MotionUtils.attachPressSpring(heroStatsCard)
-        MotionUtils.attachPressSpring(openAppSettingsRow)
+        MotionUtils.attachPressSpring(openAppSettingsRow, pressedScale = 0.988f)
+        MotionUtils.attachPressSpring(configAlertBanner, pressedScale = 0.98f)
 
         val placeholderBindings = listOf(
             R.id.chipTitle to "{title}",
-            R.id.chipCode to "{code}",
             R.id.chipSender to "{sender}",
             R.id.chipBody to "{body}",
             R.id.chipTime to "{time}",
@@ -470,7 +531,7 @@ class MainActivity : AppCompatActivity() {
         placeholderBindings.forEach { (viewId, token) ->
             val chip = findViewById<TextView>(viewId)
             chip.setOnClickListener { Haptics.tick(this); insertPlaceholder(token) }
-            MotionUtils.attachPressSpring(chip)
+            MotionUtils.attachPressSpring(chip, pressedScale = 0.94f)
         }
 
         if (MiuiPermissionHelper.isMiuiDevice()) {
@@ -478,19 +539,22 @@ class MainActivity : AppCompatActivity() {
             openMiuiQuickRow.setOnClickListener { Haptics.tick(this); openMiuiNotificationSmsSettings() }
             // 整行都能点：只绑内层行时，点分隔线附近那块区域没反应。
             miuiQuickRow.setOnClickListener { Haptics.tick(this); openMiuiNotificationSmsSettings() }
-            MotionUtils.attachPressSpring(openMiuiQuickRow)
+            MotionUtils.attachPressSpring(openMiuiQuickRow, pressedScale = 0.988f)
         }
 
         configAlertBanner.setOnClickListener {
             Haptics.tick(this)
-            if (!hasReceiveSmsPermission() || !hasReadSmsPermission() || !hasPostNotificationsPermission()) {
-                requestRequiredPermissionsIfNeeded()
-            } else {
-                barkApiInput.requestFocus()
+            when {
+                !hasReceiveSmsPermission() || !hasReadSmsPermission() || !hasPostNotificationsPermission() ->
+                    requestRequiredPermissionsIfNeeded()
+                AgentStateStore.isCustomScriptEnabled(this) ->
+                    openScriptEditor()
+                else ->
+                    barkApiInput.requestFocus()
             }
         }
 
-        // 最近状态：默认只显示成功 / 失败；点一下或长按都弹出具体原因，
+        // 最近状态：默认只显示成功 / 失败 / 已忽略；点一下或长按都弹出具体原因，
         // 卡片本身不再展开变高。
         lastForwardCard.setOnClickListener {
             Haptics.tick(this)
@@ -502,6 +566,63 @@ class MainActivity : AppCompatActivity() {
             true
         }
         MotionUtils.attachPressSpring(lastForwardCard)
+    }
+
+    private fun setForwardMode(useScript: Boolean) {
+        if (AgentStateStore.isCustomScriptEnabled(this) == useScript) return
+        Haptics.tick(this)
+        AgentStateStore.setCustomScriptEnabled(this, useScript)
+        EventLogStore.append(
+            this,
+            "配置",
+            LogCodes.CFG_MODE_CHANGED,
+            if (useScript) "已切换为自定义脚本转发模式" else "已切换为 Webhook 模板转发模式",
+        )
+        renderConfigState()
+    }
+
+    private fun refreshForwardModeUi() {
+        val useScript = AgentStateStore.isCustomScriptEnabled(this)
+        webhookTemplatePanel.visibility = if (useScript) View.GONE else View.VISIBLE
+        customScriptPanel.visibility = if (useScript) View.VISIBLE else View.GONE
+
+        val segments = listOf(
+            modeTemplateBtn to !useScript,
+            modeScriptBtn to useScript,
+        )
+        segments.forEach { (view, selected) ->
+            view.setBackgroundResource(
+                if (selected) R.drawable.segmented_active_bg else android.R.color.transparent,
+            )
+            view.setTextColor(
+                getColor(if (selected) R.color.aurora_accent else R.color.aurora_text_secondary),
+            )
+            view.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
+        }
+
+        val script = AgentStateStore.getCustomScript(this).trim()
+        if (script.isEmpty()) {
+            scriptStatusBadge.text = "未编写"
+            scriptStatusBadge.setTextColor(getColor(R.color.aurora_amber))
+            scriptStatusBadge.setBackgroundResource(R.drawable.status_pill_warn)
+            scriptPreviewText.text = getString(R.string.script_empty_preview)
+            scriptPreviewText.setTextColor(getColor(R.color.aurora_text_tertiary))
+        } else {
+            val lineCount = script.count { it == '\n' } + 1
+            scriptStatusBadge.text = "已就绪 · $lineCount 行"
+            scriptStatusBadge.setTextColor(getColor(R.color.aurora_emerald))
+            scriptStatusBadge.setBackgroundResource(R.drawable.pill_emerald)
+            scriptPreviewText.text = script.lineSequence()
+                .filter { it.isNotBlank() }
+                .take(3)
+                .joinToString("\n")
+                .ifBlank { script }
+            scriptPreviewText.setTextColor(getColor(R.color.aurora_text_secondary))
+        }
+    }
+
+    private fun openScriptEditor() {
+        startActivity(Intent(this, ScriptEditorActivity::class.java))
     }
 
     private fun applyThemeMode(mode: Int) {
@@ -533,9 +654,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * 最近转发结果：卡片上只显示成功 / 失败；具体原因（存储的
-     * "成功：原因，耗时 Xms" / "失败：原因，耗时 Xms" 去掉前缀即原因）
-     * 在弹框里看，卡片本身不展开、不变高。
+     * 最近转发结果：卡片上只显示成功 / 失败 / 已忽略；具体原因（存储的
+     * "成功/失败/已忽略：原因，耗时 Xms" 去掉前缀即原因）在弹框里看。
      */
     private fun renderLastForwardResult() {
         val stored = AgentStateStore.getLastForwardResult(this)
@@ -550,15 +670,18 @@ class MainActivity : AppCompatActivity() {
                 when {
                     stored.startsWith("成功") -> Haptics.success(this)
                     stored.startsWith("失败") -> Haptics.error(this)
+                    stored.startsWith("已忽略") -> Haptics.tick(this)
                 }
             }
             lastForwardRendered = stored
         }
         val successful = stored.startsWith("成功")
         val failed = stored.startsWith("失败")
+        val skipped = stored.startsWith("已忽略")
         lastForwardResultValue.text = when {
             successful -> getString(R.string.last_forward_success)
             failed -> getString(R.string.last_forward_failed)
+            skipped -> getString(R.string.last_forward_skipped)
             else -> stored
         }
         lastForwardResultValue.setTextColor(
@@ -566,22 +689,31 @@ class MainActivity : AppCompatActivity() {
                 when {
                     successful -> R.color.aurora_emerald
                     failed -> R.color.aurora_rose
+                    skipped -> R.color.aurora_amber
                     else -> R.color.aurora_text_primary
                 },
             ),
         )
     }
 
-    /** 最近状态详情弹框：标题是成功 / 失败，正文是具体原因 + 耗时，可选中复制。 */
+    /** 最近状态详情弹框：标题是成功 / 失败 / 已忽略，副标题展示日志代码（如有），正文是原因与耗时，可选中复制。 */
     private fun showLastForwardDetailDialog() {
         val stored = lastForwardRendered
         if (stored.isBlank()) return
-        val successful = stored.startsWith("成功")
-        val detail = stored.removePrefix("成功：").removePrefix("失败：").trim()
+        val titleRes = when {
+            stored.startsWith("成功") -> R.string.last_forward_success
+            stored.startsWith("已忽略") -> R.string.last_forward_skipped
+            else -> R.string.last_forward_failed
+        }
+        val codeMatch = Regex("""\[([A-Z]\d{3})\]""").find(stored)
+        val subtitle = codeMatch?.groupValues?.get(1)?.let { "日志代码：$it" }
+        val detail = stored
+            .replace(Regex("""^(?:成功|失败|已忽略)(?:\s*\[[A-Z]\d{3}\])?："""), "")
+            .trim()
         SelectableTextDialog.show(
             this,
-            title = getString(if (successful) R.string.last_forward_success else R.string.last_forward_failed),
-            subtitle = null,
+            title = getString(titleRes),
+            subtitle = subtitle,
             body = detail.ifBlank { stored },
         )
     }
@@ -615,8 +747,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         selectAllTextButton.setOnClickListener {
-            Haptics.tick(this)
             if (visibleSmsItems.isEmpty()) return@setOnClickListener
+            Haptics.tick(this)
             historyAdapter.selectAll(!isAllSelected)
         }
         refreshHistoryButton.setOnClickListener { Haptics.tick(this); checkPermissionAndLoadSms() }
@@ -624,8 +756,14 @@ class MainActivity : AppCompatActivity() {
             Haptics.tick(this)
             requestPermissions(arrayOf(Manifest.permission.READ_SMS), REQUEST_READ_SMS_PERMISSION_TAB)
         }
+        ignoreSelectedButton.setOnClickListener { toggleIgnoreSelectedSms() }
         forwardSelectedButton.setOnClickListener { Haptics.tick(this); forwardSelectedSms() }
-        MotionUtils.attachPressSpring(forwardSelectedButton)
+        MotionUtils.attachPressSpring(selectAllTextButton, pressedScale = 0.95f)
+        MotionUtils.attachPressSpring(refreshHistoryButton, pressedScale = 0.92f)
+        MotionUtils.attachPressSpring(smsSearchClearBtn, pressedScale = 0.94f)
+        MotionUtils.attachPressSpring(requestSmsPermissionButton, pressedScale = 0.96f)
+        MotionUtils.attachPressSpring(ignoreSelectedButton, pressedScale = 0.975f)
+        MotionUtils.attachPressSpring(forwardSelectedButton, pressedScale = 0.975f)
 
     }
 
@@ -679,7 +817,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupConsoleTab() {
-        appendInputButton.setOnClickListener { Haptics.tick(this); appendManualInput() }
+        appendInputButton.setOnClickListener { appendManualInput() }
+        consoleInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEND || actionId == EditorInfo.IME_ACTION_DONE) {
+                appendManualInput()
+                true
+            } else {
+                false
+            }
+        }
         refreshButton.setOnClickListener {
             Haptics.tick(this)
             renderConsole()
@@ -688,7 +834,11 @@ class MainActivity : AppCompatActivity() {
         copyButton.setOnClickListener { Haptics.tick(this); copyConsole() }
         exportButton.setOnClickListener { Haptics.tick(this); exportConsole() }
         clearLogButtonConsole.setOnClickListener { Haptics.tick(this); clearConsole() }
-        MotionUtils.attachPressSpring(appendInputButton)
+        MotionUtils.attachPressSpring(refreshButton, pressedScale = 0.94f)
+        MotionUtils.attachPressSpring(copyButton, pressedScale = 0.94f)
+        MotionUtils.attachPressSpring(exportButton, pressedScale = 0.94f)
+        MotionUtils.attachPressSpring(clearLogButtonConsole, pressedScale = 0.94f)
+        MotionUtils.attachPressSpring(appendInputButton, pressedScale = 0.95f)
     }
 
     private fun setupAboutTab() {
@@ -711,6 +861,8 @@ class MainActivity : AppCompatActivity() {
                 openAppSettings()
             }
         }
+        MotionUtils.attachPressSpring(permReceiveSmsRow, pressedScale = 0.988f)
+        MotionUtils.attachPressSpring(permReadSmsRow, pressedScale = 0.988f)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             permNotificationsRow.visibility = View.VISIBLE
             permNotificationsClickRow.setOnClickListener {
@@ -721,13 +873,14 @@ class MainActivity : AppCompatActivity() {
                     openAppSettings()
                 }
             }
+            MotionUtils.attachPressSpring(permNotificationsClickRow, pressedScale = 0.988f)
         }
         if (MiuiPermissionHelper.isMiuiDevice()) {
             miuiSmsPermissionCard.visibility = View.VISIBLE
             openMiuiRow.setOnClickListener { Haptics.tick(this); openMiuiNotificationSmsSettings() }
             // 整张卡都能点：只绑内层行时，点卡片上半部分（标题区）没反应。
             miuiSmsPermissionCard.setOnClickListener { Haptics.tick(this); openMiuiNotificationSmsSettings() }
-            MotionUtils.attachPressSpring(openMiuiRow)
+            MotionUtils.attachPressSpring(openMiuiRow, pressedScale = 0.988f)
         }
 
         autoCheckUpdateSwitch.isChecked = UpdatePreferences.isAutoCheckEnabled(this)
@@ -735,12 +888,14 @@ class MainActivity : AppCompatActivity() {
             Haptics.tick(this)
             UpdatePreferences.setAutoCheckEnabled(this, isChecked)
         }
+        autoCheckUpdateRow.setOnClickListener { autoCheckUpdateSwitch.toggle() }
 
         hapticsSwitch.isChecked = Haptics.isEnabled(this)
         hapticsSwitch.setOnCheckedChangeListener { _, isChecked ->
             Haptics.setEnabled(this, isChecked)
             if (isChecked) Haptics.tick(this)
         }
+        hapticsRow.setOnClickListener { hapticsSwitch.toggle() }
 
         // 外观：主题切换（跟随系统 / 浅色 / 深色），切完重建页面生效。
         themeSegmentSystem.setOnClickListener { applyThemeMode(ThemePreferences.MODE_SYSTEM) }
@@ -760,7 +915,7 @@ class MainActivity : AppCompatActivity() {
                 performUpdateCheck(isManual = true)
             }
         }
-        MotionUtils.attachPressSpring(checkUpdateRow)
+        MotionUtils.attachPressSpring(checkUpdateRow, pressedScale = 0.988f)
 
         batteryOptRow.setOnClickListener {
             Haptics.tick(this)
@@ -770,11 +925,11 @@ class MainActivity : AppCompatActivity() {
             Haptics.tick(this)
             BatteryOptimizationHelper.openRomAutoStartSettings(this)
         }
-        MotionUtils.attachPressSpring(batteryOptRow)
-        MotionUtils.attachPressSpring(autoStartRow)
+        MotionUtils.attachPressSpring(batteryOptRow, pressedScale = 0.988f)
+        MotionUtils.attachPressSpring(autoStartRow, pressedScale = 0.988f)
 
         githubRow.setOnClickListener { Haptics.tick(this); openUrl(UpdateChecker.REPO_URL) }
-        MotionUtils.attachPressSpring(githubRow)
+        MotionUtils.attachPressSpring(githubRow, pressedScale = 0.988f)
     }
 
     private fun setupNavigation() {
@@ -981,10 +1136,12 @@ class MainActivity : AppCompatActivity() {
                         SmsForwardStatus.SENT -> sentCount++
                         SmsForwardStatus.FAILED -> failedCount++
                     }
-                    val ageHours = ((now - msg.receivedAtMillis) / (60L * 60L * 1000L)).toInt()
-                    val bucketFromEnd = (ageHours / 2).coerceIn(0, 11)
-                    val idx = 11 - bucketFromEnd
-                    buckets[idx]++
+                    if (msg.status != SmsForwardStatus.SKIPPED) {
+                        val ageHours = ((now - msg.receivedAtMillis) / (60L * 60L * 1000L)).toInt()
+                        val bucketFromEnd = (ageHours / 2).coerceIn(0, 11)
+                        val idx = 11 - bucketFromEnd
+                        buckets[idx]++
+                    }
                 }
             }
 
@@ -1018,7 +1175,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshStatusIndicators() {
         val hasSmsPerms = hasReceiveSmsPermission() && hasReadSmsPermission()
-        val hasApi = isHttpUrl(AgentStateStore.getRemoteApiTemplate(this).trim())
+        val hasForwardConfig = AgentStateStore.isForwardingConfigured(this)
 
         when {
             !hasSmsPerms -> {
@@ -1028,7 +1185,7 @@ class MainActivity : AppCompatActivity() {
                 statusPillText.text = getString(R.string.status_missing_perm)
                 statusPillText.setTextColor(getColor(R.color.aurora_rose))
             }
-            !hasApi -> {
+            !hasForwardConfig -> {
                 statusPill.setBackgroundResource(R.drawable.status_pill_warn)
                 statusPillDot.setBackgroundResource(R.drawable.status_dot_warn)
                 heroOnlineDot.setBackgroundResource(R.drawable.status_dot_warn)
@@ -1046,19 +1203,23 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderConfigState() {
+        refreshForwardModeUi()
         refreshStatusIndicators()
 
         val hasSmsPerms = hasReceiveSmsPermission() && hasReadSmsPermission()
-        val hasApi = isHttpUrl(AgentStateStore.getRemoteApiTemplate(this).trim())
+        val useScript = AgentStateStore.isCustomScriptEnabled(this)
+        val hasForwardConfig = AgentStateStore.isForwardingConfigured(this)
 
         when {
             !hasSmsPerms -> {
                 configAlertBanner.visibility = View.VISIBLE
                 configAlertBannerText.text = getString(R.string.banner_missing_perm)
             }
-            !hasApi -> {
+            !hasForwardConfig -> {
                 configAlertBanner.visibility = View.VISIBLE
-                configAlertBannerText.text = getString(R.string.banner_missing_api)
+                configAlertBannerText.text = getString(
+                    if (useScript) R.string.banner_missing_script else R.string.banner_missing_api,
+                )
             }
             !hasPostNotificationsPermission() -> {
                 configAlertBanner.visibility = View.VISIBLE
@@ -1152,26 +1313,41 @@ class MainActivity : AppCompatActivity() {
 
     private fun sendTestForward() {
         if (isSendingTest) return
-        val draftTemplate = barkApiInput.text?.toString()?.trim().orEmpty()
-        val savedTemplate = AgentStateStore.getRemoteApiTemplate(this).trim()
-        if (draftTemplate != savedTemplate) {
-            Toast.makeText(this, "当前 API 地址尚未保存，请先点击保存", Toast.LENGTH_SHORT).show()
-            barkApiInput.requestFocus()
-            return
+        val useScript = AgentStateStore.isCustomScriptEnabled(this)
+        if (useScript) {
+            if (AgentStateStore.getCustomScript(this).isBlank()) {
+                Haptics.error(this)
+                Toast.makeText(this, "请先编写并保存自定义脚本", Toast.LENGTH_SHORT).show()
+                openScriptEditor()
+                return
+            }
+        } else {
+            val draftTemplate = barkApiInput.text?.toString()?.trim().orEmpty()
+            val savedTemplate = AgentStateStore.getRemoteApiTemplate(this).trim()
+            if (draftTemplate != savedTemplate) {
+                Haptics.error(this)
+                Toast.makeText(this, "当前 API 地址尚未保存，请先点击保存", Toast.LENGTH_SHORT).show()
+                barkApiInput.requestFocus()
+                return
+            }
+            if (!AgentStateStore.isValidHttpUrl(savedTemplate)) {
+                Haptics.error(this)
+                Toast.makeText(this, "请先保存有效的 API 地址", Toast.LENGTH_SHORT).show()
+                barkApiInput.requestFocus()
+                return
+            }
         }
-        if (!isHttpUrl(savedTemplate)) {
-            Toast.makeText(this, "请先保存有效的 API 地址", Toast.LENGTH_SHORT).show()
-            barkApiInput.requestFocus()
-            return
-        }
+        Haptics.tick(this)
 
         isSendingTest = true
         sendTestForwardButton.isEnabled = false
         sendTestForwardButton.text = "发送中…"
+        sendScriptTestButton.isEnabled = false
+        sendScriptTestButton.text = "发送中…"
 
         val testSms = IncomingSms.fromRaw(
             sender = "SMS-SENDER",
-            body = "这是一条测试转发短信，验证码 123456。",
+            body = "这是一条来自 SMS SENDER 的测试转发短信。",
             receivedAtMillis = System.currentTimeMillis(),
         )
         SmsDispatcher.dispatch(this, testSms, SmsSource.MANUAL) {
@@ -1180,6 +1356,8 @@ class MainActivity : AppCompatActivity() {
                 isSendingTest = false
                 sendTestForwardButton.isEnabled = true
                 sendTestForwardButton.text = "发送测试转发"
+                sendScriptTestButton.isEnabled = true
+                sendScriptTestButton.text = "发送测试转发"
                 renderConfigState()
                 loadForwardAnalytics(animateCharts = true)
                 val resultText = AgentStateStore.getLastForwardResult(this)
@@ -1192,12 +1370,18 @@ class MainActivity : AppCompatActivity() {
 
     private fun retryFailedMessagesNow() {
         if (isRetryingFailed) return
-        val savedTemplate = AgentStateStore.getRemoteApiTemplate(this).trim()
-        if (!isHttpUrl(savedTemplate)) {
-            Toast.makeText(this, "请先保存有效的 API 地址", Toast.LENGTH_SHORT).show()
-            barkApiInput.requestFocus()
+        if (!AgentStateStore.isForwardingConfigured(this)) {
+            Haptics.error(this)
+            if (AgentStateStore.isCustomScriptEnabled(this)) {
+                Toast.makeText(this, "请先编写并保存自定义脚本", Toast.LENGTH_SHORT).show()
+                openScriptEditor()
+            } else {
+                Toast.makeText(this, "请先保存有效的 API 地址", Toast.LENGTH_SHORT).show()
+                barkApiInput.requestFocus()
+            }
             return
         }
+        Haptics.tick(this)
         isRetryingFailed = true
         retryFailedButton.isEnabled = false
         retryFailedButton.text = "重试中…"
@@ -1247,6 +1431,7 @@ class MainActivity : AppCompatActivity() {
                     EventLogStore.append(
                         this,
                         "更新",
+                        LogCodes.UPDATE_AVAILABLE,
                         "发现新版本 ${result.info.tagName}（当前 v$currentVersion）",
                     )
 
@@ -1260,6 +1445,7 @@ class MainActivity : AppCompatActivity() {
                     updateStatusBadge.text = getString(R.string.update_status_latest)
                     updateStatusBadge.setTextColor(getColor(R.color.aurora_emerald))
                     if (isManual) {
+                        Haptics.tick(this)
                         Toast.makeText(
                             this,
                             getString(R.string.update_toast_latest, result.currentVersion),
@@ -1270,8 +1456,9 @@ class MainActivity : AppCompatActivity() {
                 is UpdateCheckResult.Error -> {
                     updateStatusBadge.text = getString(R.string.update_status_failed)
                     updateStatusBadge.setTextColor(getColor(R.color.aurora_rose))
-                    EventLogStore.append(this, "更新", result.message)
+                    EventLogStore.append(this, "更新", LogCodes.ERR_UPDATE_CHECK, result.message)
                     if (isManual) {
+                        Haptics.error(this)
                         Toast.makeText(this, result.message, Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -1283,56 +1470,28 @@ class MainActivity : AppCompatActivity() {
         if (isFinishing || isDestroyed) return
 
         val metaParts = buildList {
-            add("当前 v${UpdateChecker.getCurrentVersionName(this@MainActivity)} → ${info.tagName}")
+            add("v${UpdateChecker.getCurrentVersionName(this@MainActivity)} → ${info.tagName}")
             info.formattedDate()?.let { add(it) }
             info.formattedApkSize()?.let { add(it) }
         }
-        val message = buildString {
-            append(metaParts.joinToString(" · "))
-            append("\n\n")
-            append(info.changelog)
-        }
 
-        // 下载进度条：点“下载 APK”后才出现，边下边走；下载器只在通知栏显示进度，
-        // 弹框里原来什么都没有，看起来就像没在下载。
-        val density = resources.displayMetrics.density
-        val progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 100
-            progress = 0
-            visibility = View.GONE
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
-        }
-        val progressText = TextView(this).apply {
-            textSize = 13f
-            setTextColor(getColor(R.color.aurora_text_secondary))
-            visibility = View.GONE
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = (8 * density).toInt() }
-        }
-        val progressLayout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(
-                (24 * density).toInt(),
-                (4 * density).toInt(),
-                (24 * density).toInt(),
-                (4 * density).toInt(),
-            )
-            addView(progressBar)
-            addView(progressText)
-        }
+        val dialogView = layoutInflater.inflate(R.layout.dialog_update, null)
+        val titleView = dialogView.findViewById<TextView>(R.id.updateDialogTitle)
+        val metaView = dialogView.findViewById<TextView>(R.id.updateDialogMeta)
+        val changelogView = dialogView.findViewById<TextView>(R.id.updateDialogChangelog)
+        val progressContainer = dialogView.findViewById<View>(R.id.updateProgressContainer)
+        val progressBar = dialogView.findViewById<LinearProgressIndicator>(R.id.updateProgressBar)
+        val progressText = dialogView.findViewById<TextView>(R.id.updateProgressText)
+
+        titleView.text = getString(R.string.update_dialog_title, info.tagName)
+        metaView.text = metaParts.joinToString(" · ")
+        changelogView.text = info.changelog.ifBlank { "无更新说明" }
 
         val handler = Handler(Looper.getMainLooper())
         var pollRunnable: Runnable? = null
 
-        val builder = MaterialAlertDialogBuilder(this)
-            .setTitle(getString(R.string.update_dialog_title, info.tagName))
-            .setMessage(message)
-            .setView(progressLayout)
+        val builder = AuroraDialogs.builder(this)
+            .setView(dialogView)
             .setPositiveButton(
                 if (info.apkDownloadUrl != null) {
                     R.string.update_dialog_download
@@ -1340,22 +1499,28 @@ class MainActivity : AppCompatActivity() {
                     R.string.update_dialog_open_release
                 },
             ) { _, _ -> }
-            .setNegativeButton(R.string.update_dialog_later, null)
+            .setNegativeButton(R.string.update_dialog_later) { _, _ ->
+                Haptics.tick(this)
+            }
 
         if (isManual && info.apkDownloadUrl != null) {
             builder.setNeutralButton(R.string.update_dialog_open_release) { _, _ ->
+                Haptics.tick(this)
                 openUrl(info.htmlUrl)
             }
         } else if (!isManual) {
             builder.setNeutralButton(R.string.update_dialog_skip) { _, _ ->
+                Haptics.tick(this)
                 UpdatePreferences.skipTag(this, info.tagName)
             }
         }
 
         val dialog = builder.show()
+        AuroraDialogs.style(dialog, this)
         // 默认点确定就关弹框；这里要留着弹框走进度条，所以接管确定按钮的点击。
         val downloadButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
         downloadButton?.setOnClickListener {
+            Haptics.tick(this)
             val apkUrl = info.apkDownloadUrl
             if (apkUrl == null) {
                 openUrl(info.htmlUrl)
@@ -1363,8 +1528,8 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             downloadButton.isEnabled = false
-            progressBar.visibility = View.VISIBLE
-            progressText.visibility = View.VISIBLE
+            progressContainer.visibility = View.VISIBLE
+            progressBar.progress = 0
             progressText.text = getString(R.string.update_download_progress, 0)
             // 应用内下载，完成后直接弹出安装（同签名升级，配置和数据保留）。
             val downloadId = UpdateInstaller.downloadAndInstall(
@@ -1376,6 +1541,7 @@ class MainActivity : AppCompatActivity() {
                 override fun run() {
                     val progress = UpdateInstaller.queryProgress(this@MainActivity, downloadId)
                     if (progress == null) {
+                        Haptics.error(this@MainActivity)
                         progressText.text = getString(R.string.update_download_failed)
                         downloadButton.isEnabled = true
                         return
@@ -1383,6 +1549,7 @@ class MainActivity : AppCompatActivity() {
                     val (downloaded, total, status) = progress
                     when (status) {
                         DownloadManager.STATUS_SUCCESSFUL -> {
+                            Haptics.success(this@MainActivity)
                             // 下载完成：直接在这里弹出安装界面（前台 Activity 调起，
                             // 不受后台启动限制）。接收器那边会查标记，不会重复弹。
                             if (!UpdateInstaller.isInstallFired(downloadId)) {
@@ -1397,6 +1564,7 @@ class MainActivity : AppCompatActivity() {
                             dialog.dismiss()
                         }
                         DownloadManager.STATUS_FAILED -> {
+                            Haptics.error(this@MainActivity)
                             progressText.text = getString(R.string.update_download_failed)
                             downloadButton.isEnabled = true
                             Toast.makeText(
@@ -1408,7 +1576,7 @@ class MainActivity : AppCompatActivity() {
                         else -> {
                             if (total > 0) {
                                 val pct = ((downloaded * 100) / total).toInt().coerceIn(0, 100)
-                                progressBar.progress = pct
+                                progressBar.setProgressCompat(pct, true)
                                 progressText.text =
                                     getString(R.string.update_download_progress, pct)
                             }
@@ -1481,6 +1649,7 @@ class MainActivity : AppCompatActivity() {
     private fun saveBarkApiUrl() {
         val value = barkApiInput.text?.toString()?.trim().orEmpty()
         if (!isHttpUrl(value)) {
+            Haptics.error(this)
             barkApiInputLayout.error = getString(R.string.bark_api_error)
             return
         }
@@ -1489,7 +1658,13 @@ class MainActivity : AppCompatActivity() {
         AgentStateStore.saveRemoteApiTemplate(this, value)
         seedLastObservedSmsIdOnConfigSaved()
 
-        EventLogStore.append(this, "配置", getString(R.string.remote_api_saved_log))
+        Haptics.success(this)
+        EventLogStore.append(
+            this,
+            "配置",
+            LogCodes.CFG_API_SAVED,
+            getString(R.string.remote_api_saved_log),
+        )
         Toast.makeText(this, R.string.remote_api_saved, Toast.LENGTH_SHORT).show()
         renderConfigState()
     }
@@ -1505,7 +1680,12 @@ class MainActivity : AppCompatActivity() {
                             val idCol = cursor.getColumnIndexOrThrow("_id")
                             val latestId = cursor.getLong(idCol)
                             AgentStateStore.saveLastObservedSmsId(this, latestId)
-                            EventLogStore.append(this, "配置", "已对齐配置保存时的短信指针：id=$latestId")
+                            EventLogStore.append(
+                                this,
+                                "配置",
+                                LogCodes.CFG_POINTER_SYNCED,
+                                "已同步当前最新短信位置，后续只转发新收到的短信",
+                            )
                         }
                     }
                 } catch (e: Exception) {
@@ -1543,7 +1723,7 @@ class MainActivity : AppCompatActivity() {
         buttons.forEach { (id, view) ->
             if (id == filter) {
                 view.setBackgroundResource(R.drawable.segmented_active_bg)
-                view.setTextColor(getColor(R.color.aurora_text_primary))
+                view.setTextColor(getColor(R.color.aurora_accent))
                 view.setTypeface(null, android.graphics.Typeface.BOLD)
             } else {
                 view.background = null
@@ -1557,14 +1737,14 @@ class MainActivity : AppCompatActivity() {
     private fun applyHistoryFilter() {
         val totalCount = allSmsItems.size
         val forwardedCount = allSmsItems.count { it.isForwarded }
-        val unforwardedCount = totalCount - forwardedCount
+        val unforwardedCount = allSmsItems.count { !it.isForwarded && !it.isIgnored }
 
         filterAllBtn.text = if (totalCount > 0) "全部 ($totalCount)" else "全部"
         filterUnforwardedBtn.text = if (totalCount > 0) "未转发 ($unforwardedCount)" else "未转发"
         filterForwardedBtn.text = if (totalCount > 0) "已转发 ($forwardedCount)" else "已转发"
 
         val baseList = when (currentFilter) {
-            FILTER_UNFORWARDED -> allSmsItems.filter { !it.isForwarded }
+            FILTER_UNFORWARDED -> allSmsItems.filter { !it.isForwarded && !it.isIgnored }
             FILTER_FORWARDED -> allSmsItems.filter { it.isForwarded }
             else -> allSmsItems
         }
@@ -1573,18 +1753,17 @@ class MainActivity : AppCompatActivity() {
             baseList
         } else {
             baseList.filter { item ->
-                val code = VerificationCodeExtractor.extract(item.body)
                 item.sender.lowercase(Locale.getDefault()).contains(query) ||
-                    item.body.lowercase(Locale.getDefault()).contains(query) ||
-                    code.lowercase(Locale.getDefault()).contains(query)
+                    item.body.lowercase(Locale.getDefault()).contains(query)
             }
         }
         historyAdapter.updateItems(visibleSmsItems)
         emptyStateLayout.visibility = if (visibleSmsItems.isEmpty()) View.VISIBLE else View.GONE
-        emptyStateText.text = if (query.isNotEmpty() && allSmsItems.isNotEmpty()) {
-            "未找到匹配“$currentSearchQuery”的短信"
-        } else {
-            getString(R.string.sms_history_empty)
+        emptyStateText.text = when {
+            query.isNotEmpty() && allSmsItems.isNotEmpty() -> "未找到匹配“$currentSearchQuery”的短信"
+            allSmsItems.isNotEmpty() && currentFilter == FILTER_UNFORWARDED -> "暂无未转发短信"
+            allSmsItems.isNotEmpty() && currentFilter == FILTER_FORWARDED -> "暂无已转发短信"
+            else -> getString(R.string.sms_history_empty)
         }
         requestSmsPermissionButton.visibility = View.GONE
     }
@@ -1607,12 +1786,11 @@ class MainActivity : AppCompatActivity() {
         emptyStateLayout.visibility = View.GONE
 
         thread {
-            // 最近一条转发记录（按 systemSmsId / 内容哈希取最新的一条，含失败原因）。
+            // 读取全部转发记录（按 systemSmsId / 内容哈希取最新的一条，避免 90 天前的记录变回未转发）。
             val statusById = mutableMapOf<Long, Triple<String, String?, Long>>()
             val statusByHash = mutableMapOf<Int, Triple<String, String?, Long>>()
             runCatching {
-                val since90d = System.currentTimeMillis() - 90L * 24L * 60L * 60L * 1000L
-                SmsAgentDatabase.get(this).smsMessageDao().getRecentMessages(since90d).forEach { msg ->
+                SmsAgentDatabase.get(this).smsMessageDao().getAllMessages().forEach { msg ->
                     val entry = Triple(msg.status, msg.lastError, msg.updatedAtMillis)
                     msg.systemSmsId?.let { id ->
                         val prev = statusById[id]
@@ -1626,6 +1804,7 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             }
+            val ignoredIds = AgentStateStore.getIgnoredSmsIds(this)
 
             val list = mutableListOf<SmsHistoryItem>()
             val uri = Uri.parse("content://sms/inbox")
@@ -1646,7 +1825,36 @@ class MainActivity : AppCompatActivity() {
                         val isRead = cursor.getInt(readCol) == 1
                         val hash = (sender.ifBlank { "未知号码" } + body).hashCode()
                         val statusEntry = statusById[id] ?: statusByHash[hash]
-                        val isForwarded = statusEntry?.first == SmsForwardStatus.SENT
+                        val isForwarded: Boolean
+                        val isIgnored: Boolean
+                        val forwardStatus: String?
+                        val forwardError: String?
+                        when {
+                            statusEntry?.first == SmsForwardStatus.SENT -> {
+                                isForwarded = true
+                                isIgnored = false
+                                forwardStatus = SmsForwardStatus.SENT
+                                forwardError = null
+                            }
+                            id in ignoredIds -> {
+                                isForwarded = false
+                                isIgnored = true
+                                forwardStatus = SmsForwardStatus.SKIPPED
+                                forwardError = MANUAL_IGNORE_REASON
+                            }
+                            statusEntry?.first == SmsForwardStatus.SKIPPED -> {
+                                isForwarded = false
+                                isIgnored = true
+                                forwardStatus = SmsForwardStatus.SKIPPED
+                                forwardError = statusEntry.second
+                            }
+                            else -> {
+                                isForwarded = false
+                                isIgnored = false
+                                forwardStatus = statusEntry?.first
+                                forwardError = statusEntry?.second
+                            }
+                        }
                         list.add(
                             SmsHistoryItem(
                                 id = id,
@@ -1655,8 +1863,9 @@ class MainActivity : AppCompatActivity() {
                                 timestamp = timestamp,
                                 isRead = isRead,
                                 isForwarded = isForwarded,
-                                forwardStatus = statusEntry?.first,
-                                forwardError = statusEntry?.second,
+                                isIgnored = isIgnored,
+                                forwardStatus = forwardStatus,
+                                forwardError = forwardError,
                             ),
                         )
                     }
@@ -1676,12 +1885,22 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateForwardButtonState(selectedCount: Int) {
         if (selectedCount > 0) {
+            ignoreSelectedButton.visibility = View.VISIBLE
+            val allSelectedIgnored = historyAdapter.getSelectedItems().let {
+                it.isNotEmpty() && it.all { item -> item.isIgnored }
+            }
+            ignoreSelectedButton.text = getString(
+                if (allSelectedIgnored) R.string.sms_history_unignore_selected
+                else R.string.sms_history_ignore_selected,
+                selectedCount,
+            )
             forwardSelectedButton.isEnabled = true
             forwardSelectedButton.text = getString(R.string.sms_history_forward_selected, selectedCount)
             forwardSelectedButton.setTextColor(getColor(R.color.aurora_cta_text))
         } else {
+            ignoreSelectedButton.visibility = View.GONE
             forwardSelectedButton.isEnabled = false
-            forwardSelectedButton.text = getString(R.string.sms_history_forward_none)
+            forwardSelectedButton.text = getString(R.string.sms_history_action_none)
             forwardSelectedButton.setTextColor(getColor(R.color.aurora_text_secondary))
         }
 
@@ -1691,9 +1910,101 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    private fun toggleIgnoreSelectedSms() {
+        val selected = historyAdapter.getSelectedItems()
+        if (selected.isEmpty()) return
+
+        val allSelectedIgnored = selected.all { it.isIgnored }
+        if (allSelectedIgnored) {
+            val ids = selected.map { it.id }
+            val idSet = ids.toSet()
+            historyAdapter.selectAll(false)
+            thread(name = "sms-ignore-update") {
+                runCatching {
+                    AgentStateStore.removeIgnoredSmsIds(this, ids)
+                    val dao = SmsAgentDatabase.get(this).smsMessageDao()
+                    ids.forEach { id ->
+                        dao.deleteBySystemSmsIdAndStatus(id, SmsForwardStatus.SKIPPED)
+                    }
+                }
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    allSmsItems.forEach { item ->
+                        if (item.id in idSet) {
+                            item.isIgnored = false
+                            item.forwardStatus = null
+                            item.forwardError = null
+                            item.isSelected = false
+                            item.isDetailExpanded = false
+                        }
+                    }
+                    applyHistoryFilter()
+                    loadForwardAnalytics(animateCharts = false)
+                    Haptics.tick(this)
+                    Toast.makeText(this, "已取消忽略 ${ids.size} 条短信", Toast.LENGTH_SHORT).show()
+                }
+            }
+            return
+        }
+
+        val targets = selected.filter { !it.isForwarded && !it.isIgnored }
+        if (targets.isEmpty()) {
+            Haptics.tick(this)
+            Toast.makeText(this, "所选短信均已转发，无需忽略", Toast.LENGTH_SHORT).show()
+            historyAdapter.selectAll(false)
+            return
+        }
+
+        val targetIds = targets.map { it.id }
+        val targetIdSet = targetIds.toSet()
+        thread(name = "sms-ignore-update") {
+            runCatching {
+                AgentStateStore.addIgnoredSmsIds(this, targetIds)
+                val dao = SmsAgentDatabase.get(this).smsMessageDao()
+                val now = System.currentTimeMillis()
+                val fromStatuses = listOf(SmsForwardStatus.PENDING, SmsForwardStatus.FAILED)
+                targetIds.forEach { id ->
+                    dao.updateStatusBySystemSmsId(
+                        systemSmsId = id,
+                        fromStatuses = fromStatuses,
+                        newStatus = SmsForwardStatus.SKIPPED,
+                        reason = MANUAL_IGNORE_REASON,
+                        updatedAtMillis = now,
+                    )
+                }
+                EventLogStore.append(
+                    this,
+                    "已忽略",
+                    LogCodes.FORWARD_SKIPPED,
+                    "已手动忽略 ${targetIds.size} 条历史短信转发",
+                )
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                allSmsItems.forEach { item ->
+                    if (item.id in targetIdSet) {
+                        item.isIgnored = true
+                        item.forwardStatus = SmsForwardStatus.SKIPPED
+                        item.forwardError = MANUAL_IGNORE_REASON
+                        item.isSelected = false
+                        item.isDetailExpanded = false
+                    } else {
+                        item.isSelected = false
+                    }
+                }
+                applyHistoryFilter()
+                loadForwardAnalytics(animateCharts = false)
+                Haptics.success(this)
+                Toast.makeText(this, "已忽略 ${targetIds.size} 条短信转发", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     private fun forwardSelectedSms() {
         val selected = historyAdapter.getSelectedItems()
         if (selected.isEmpty()) return
+
+        AgentStateStore.removeIgnoredSmsIds(this, selected.map { it.id })
 
         selected.forEach { item ->
             val incomingSms = IncomingSms.fromRaw(
@@ -1724,17 +2035,33 @@ class MainActivity : AppCompatActivity() {
     }
 
     // === Console ===
-    private fun renderConsole() {
-        consoleOutput.text = EventLogStore.getConsoleText(this)
-            .ifBlank { getString(R.string.console_empty) }
+    private fun renderConsole(scrollToBottom: Boolean = true) {
+        val raw = EventLogStore.getConsoleText(this)
+        if (raw.isBlank()) {
+            consoleOutput.gravity = Gravity.CENTER
+            consoleOutput.typeface = Typeface.SANS_SERIF
+            consoleOutput.textSize = 13f
+            consoleOutput.setTextColor(getColor(R.color.aurora_text_tertiary))
+            consoleOutput.text = getString(R.string.console_empty)
+        } else {
+            consoleOutput.gravity = Gravity.TOP or Gravity.START
+            consoleOutput.typeface = Typeface.MONOSPACE
+            consoleOutput.textSize = 11.5f
+            consoleOutput.setTextColor(getColor(R.color.console_text))
+            consoleOutput.text = LogFormatter.format(this, raw)
+            if (scrollToBottom) {
+                consoleScroll.post { consoleScroll.fullScroll(View.FOCUS_DOWN) }
+            }
+        }
     }
 
     private fun appendManualInput() {
         val text = consoleInput.text?.toString()?.trim().orEmpty()
         if (text.isBlank()) return
-        EventLogStore.append(this, "输入", text)
+        Haptics.tick(this)
+        EventLogStore.append(this, "备注", LogCodes.USER_NOTE, text)
         consoleInput.text?.clear()
-        renderConsole()
+        renderConsole(scrollToBottom = true)
     }
 
     private fun copyConsole() {
@@ -1753,16 +2080,20 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, R.string.console_empty, Toast.LENGTH_SHORT).show()
             return
         }
-        MaterialAlertDialogBuilder(this)
+        val dialog = AuroraDialogs.builder(this)
             .setTitle("清空调试日志")
             .setMessage("确定清空当前全部本地调试日志吗？此操作不可撤销。")
             .setPositiveButton("清空") { _, _ ->
+                Haptics.confirm(this)
                 EventLogStore.clear(this)
-                renderConsole()
+                renderConsole(scrollToBottom = false)
                 Toast.makeText(this, "日志已清空", Toast.LENGTH_SHORT).show()
             }
-            .setNegativeButton("取消", null)
+            .setNegativeButton("取消") { _, _ ->
+                Haptics.tick(this)
+            }
             .show()
+        AuroraDialogs.style(dialog, this, destructivePositive = true)
     }
 
     private fun exportConsole() {
@@ -1805,6 +2136,7 @@ class MainActivity : AppCompatActivity() {
                 writer.write(text)
             }
         }.isSuccess
+        if (success) Haptics.success(this) else Haptics.error(this)
         Toast.makeText(
             this,
             if (success) R.string.console_export_success else R.string.console_export_failed,
@@ -1823,12 +2155,7 @@ class MainActivity : AppCompatActivity() {
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-    private fun isHttpUrl(value: String): Boolean {
-        if (value.isBlank() || value.any { it.isWhitespace() }) return false
-        val uri = Uri.parse(value)
-        val scheme = uri.scheme?.lowercase(Locale.US)
-        return (scheme == "http" || scheme == "https") && !uri.host.isNullOrBlank()
-    }
+    private fun isHttpUrl(value: String): Boolean = AgentStateStore.isValidHttpUrl(value)
 
     private companion object {
         private const val TAB_CONFIG = 0
@@ -1839,6 +2166,8 @@ class MainActivity : AppCompatActivity() {
         private const val FILTER_ALL = 0
         private const val FILTER_UNFORWARDED = 1
         private const val FILTER_FORWARDED = 2
+
+        private const val MANUAL_IGNORE_REASON = "已手动忽略转发，不计入未转发数量"
 
         private const val KEY_CURRENT_TAB = "current_tab"
 

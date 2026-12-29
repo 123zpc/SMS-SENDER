@@ -14,6 +14,10 @@ object EventLogStore {
     private const val EXPORT_SEPARATOR = "\n\n============================================================\n\n"
     private val lock = Any()
 
+    fun append(context: Context, tag: String, code: String, message: String) {
+        append(context, "$tag · $code", message)
+    }
+
     fun append(context: Context, level: String, message: String) {
         synchronized(lock) {
             val sequence = nextSequence(context)
@@ -43,7 +47,7 @@ object EventLogStore {
         }
 
         return buildString {
-            appendLine("SMS Agent 调试日志导出")
+            appendLine("SMS SENDER 运行日志导出")
             appendLine("导出时间：${TimeFormatter.format(System.currentTimeMillis())}")
             appendLine("事件数量：${events.size}")
             append(EXPORT_SEPARATOR.trimStart())

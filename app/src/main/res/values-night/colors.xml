@@ -9,6 +9,9 @@
     <color name="aurora_glass_border">#26FFFFFF</color>
     <color name="aurora_glass_border_strong">#40FFFFFF</color>
     <color name="aurora_divider">#1FFFFFFF</color>
+    <color name="aurora_ripple">#2460A5FA</color>
+    <color name="aurora_dialog_surface">#F51E293B</color>
+    <color name="aurora_dialog_box">#141E30</color>
 
     <color name="aurora_text_primary">#F1F5F9</color>
     <color name="aurora_text_secondary">#94A3B8</color>

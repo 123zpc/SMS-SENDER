@@ -12,6 +12,7 @@ import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
 import com.smsagent.state.EventLogStore
+import com.smsagent.state.LogCodes
 import com.smsagent.ui.ThemePreferences
 import com.smsagent.util.TimeFormatter
 
@@ -58,7 +59,7 @@ class ConsoleActivity : AppCompatActivity() {
             return
         }
 
-        EventLogStore.append(this, "输入", text)
+        EventLogStore.append(this, "备注", LogCodes.USER_NOTE, text)
         consoleInput.text?.clear()
         renderConsole()
     }

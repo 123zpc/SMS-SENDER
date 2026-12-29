@@ -1,14 +1,16 @@
 package com.smsagent.util
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.app.AppOpsManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Process
 import android.provider.Settings
+import androidx.appcompat.app.AlertDialog
 import com.smsagent.R
+import com.smsagent.ui.AuroraDialogs
+import com.smsagent.ui.Haptics
 import java.lang.ref.WeakReference
 
 /**
@@ -110,15 +112,17 @@ object MiuiPermissionHelper {
 
         if (activeDialogRef?.get()?.isShowing == true) return
 
-        val dialog = AlertDialog.Builder(activity)
+        val dialog = AuroraDialogs.builder(activity)
             .setTitle(activity.getString(R.string.miui_notification_sms_dialog_title))
             .setMessage(activity.getString(R.string.miui_notification_sms_dialog_message))
             .setCancelable(false)
             .setPositiveButton(activity.getString(R.string.miui_notification_sms_dialog_positive)) { dialogInterface, _ ->
+                Haptics.tick(activity)
                 openMiuiPermissionEditor(activity)
                 dialogInterface.dismiss()
             }
             .setNegativeButton(activity.getString(R.string.miui_notification_sms_dialog_negative)) { dialogInterface, _ ->
+                Haptics.tick(activity)
                 markGuided(activity)
                 dialogInterface.dismiss()
             }
@@ -129,7 +133,10 @@ object MiuiPermissionHelper {
         }
 
         activeDialogRef = WeakReference(dialog)
-        runCatching { dialog.show() }
+        runCatching {
+            dialog.show()
+            AuroraDialogs.style(dialog, activity)
+        }
     }
 
     /**

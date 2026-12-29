@@ -66,6 +66,9 @@
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="4dp"
                 android:background="@drawable/pill_emerald"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="@drawable/rounded_ripple_stadium"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingHorizontal="10dp"
@@ -103,6 +106,9 @@
                     android:layout_width="wrap_content"
                     android:layout_height="30dp"
                     android:background="@drawable/pill_glacier"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:foreground="@drawable/rounded_ripple_stadium"
                     android:gravity="center"
                     android:paddingHorizontal="12dp"
                     android:text="@string/sms_history_select_all"
@@ -115,7 +121,7 @@
                     android:layout_width="32dp"
                     android:layout_height="32dp"
                     android:layout_marginStart="6dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:background="@drawable/rounded_ripple_stadium"
                     android:contentDescription="@string/console_refresh"
                     android:padding="5dp"
                     android:scaleType="centerInside"
@@ -137,9 +143,10 @@
                     android:id="@+id/refreshButton"
                     android:layout_width="wrap_content"
                     android:layout_height="30dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:background="@drawable/rounded_ripple_small"
+                    android:fontFamily="sans-serif-medium"
                     android:gravity="center"
-                    android:paddingHorizontal="7dp"
+                    android:paddingHorizontal="9dp"
                     android:text="@string/console_refresh"
                     android:textColor="@color/aurora_accent"
                     android:textSize="13sp" />
@@ -148,9 +155,10 @@
                     android:id="@+id/copyButton"
                     android:layout_width="wrap_content"
                     android:layout_height="30dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:background="@drawable/rounded_ripple_small"
+                    android:fontFamily="sans-serif-medium"
                     android:gravity="center"
-                    android:paddingHorizontal="7dp"
+                    android:paddingHorizontal="9dp"
                     android:text="@string/console_copy"
                     android:textColor="@color/aurora_accent"
                     android:textSize="13sp" />
@@ -159,9 +167,10 @@
                     android:id="@+id/exportButton"
                     android:layout_width="wrap_content"
                     android:layout_height="30dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:background="@drawable/rounded_ripple_small"
+                    android:fontFamily="sans-serif-medium"
                     android:gravity="center"
-                    android:paddingHorizontal="7dp"
+                    android:paddingHorizontal="9dp"
                     android:text="@string/console_export"
                     android:textColor="@color/aurora_accent"
                     android:textSize="13sp" />
@@ -170,9 +179,10 @@
                     android:id="@+id/clearLogButtonConsole"
                     android:layout_width="wrap_content"
                     android:layout_height="30dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:background="@drawable/rounded_ripple_small"
+                    android:fontFamily="sans-serif-medium"
                     android:gravity="center"
-                    android:paddingHorizontal="7dp"
+                    android:paddingHorizontal="9dp"
                     android:text="@string/clear_log"
                     android:textColor="@color/aurora_rose"
                     android:textSize="13sp" />
@@ -319,6 +329,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="4dp"
                                     android:fontFamily="monospace"
+                                    android:fontFeatureSettings="tnum"
                                     android:text="@string/last_trigger_empty"
                                     android:textColor="@color/aurora_text_secondary"
                                     android:textSize="11.5sp" />
@@ -364,6 +375,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
                                 android:fontFamily="monospace"
+                                android:fontFeatureSettings="tnum"
                                 android:text="--"
                                 android:textColor="@color/aurora_emerald"
                                 android:textSize="16sp"
@@ -449,176 +461,333 @@
                         android:layout_weight="0.35"
                         android:minHeight="12dp" />
 
-                    <!-- API Webhook Card -->
+                    <!-- Forwarding Config Card -->
                     <TextView
                         style="@style/AuroraSectionLabel"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="0dp"
                         android:paddingBottom="6dp"
-                        android:text="API Webhook" />
+                        android:text="@string/section_forward_config" />
 
                     <LinearLayout
                         style="@style/AuroraGlassCard"
                         android:paddingHorizontal="14dp"
                         android:paddingVertical="12dp">
 
-                        <com.google.android.material.textfield.TextInputLayout
-                            android:id="@+id/barkApiInputLayout"
-                            style="@style/Widget.Material3.TextInputLayout.FilledBox"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:hint="@string/remote_api_label"
-                            app:boxBackgroundColor="@color/ios_bg_input"
-                            app:boxCornerRadiusBottomEnd="14dp"
-                            app:boxCornerRadiusBottomStart="14dp"
-                            app:boxCornerRadiusTopEnd="14dp"
-                            app:boxCornerRadiusTopStart="14dp"
-                            app:boxStrokeColor="@color/aurora_accent"
-                            app:boxStrokeWidth="0dp"
-                            app:boxStrokeWidthFocused="1.2dp"
-                            app:endIconMode="clear_text"
-                            app:helperText="@string/remote_api_helper">
-
-                            <com.google.android.material.textfield.TextInputEditText
-                                android:id="@+id/barkApiInput"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:fontFamily="sans-serif"
-                                android:inputType="textUri|textNoSuggestions"
-                                android:maxLines="2"
-                                android:textColor="@color/aurora_text_primary"
-                                android:textSize="13.5sp" />
-                        </com.google.android.material.textfield.TextInputLayout>
-
-                        <HorizontalScrollView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:scrollbars="none">
-
-                            <LinearLayout
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:orientation="horizontal">
-
-                                <TextView
-                                    android:id="@+id/chipTitle"
-                                    android:foreground="@drawable/rounded_ripple_stadium"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginEnd="6dp"
-                                    android:background="@drawable/pill_glacier"
-                                    android:fontFamily="monospace"
-                                    android:paddingHorizontal="10dp"
-                                    android:paddingVertical="5dp"
-                                    android:text="{title}"
-                                    android:textColor="@color/aurora_accent_dark"
-                                    android:textSize="11.5sp"
-                                    android:textStyle="bold" />
-
-                                <TextView
-                                    android:id="@+id/chipCode"
-                                    android:foreground="@drawable/rounded_ripple_stadium"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginEnd="6dp"
-                                    android:background="@drawable/pill_glacier"
-                                    android:fontFamily="monospace"
-                                    android:paddingHorizontal="10dp"
-                                    android:paddingVertical="5dp"
-                                    android:text="{code}"
-                                    android:textColor="@color/aurora_accent_dark"
-                                    android:textSize="11.5sp"
-                                    android:textStyle="bold" />
-
-                                <TextView
-                                    android:id="@+id/chipSender"
-                                    android:foreground="@drawable/rounded_ripple_stadium"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginEnd="6dp"
-                                    android:background="@drawable/pill_glacier"
-                                    android:fontFamily="monospace"
-                                    android:paddingHorizontal="10dp"
-                                    android:paddingVertical="5dp"
-                                    android:text="{sender}"
-                                    android:textColor="@color/aurora_accent_dark"
-                                    android:textSize="11.5sp"
-                                    android:textStyle="bold" />
-
-                                <TextView
-                                    android:id="@+id/chipBody"
-                                    android:foreground="@drawable/rounded_ripple_stadium"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginEnd="6dp"
-                                    android:background="@drawable/pill_glacier"
-                                    android:fontFamily="monospace"
-                                    android:paddingHorizontal="10dp"
-                                    android:paddingVertical="5dp"
-                                    android:text="{body}"
-                                    android:textColor="@color/aurora_accent_dark"
-                                    android:textSize="11.5sp"
-                                    android:textStyle="bold" />
-
-                                <TextView
-                                    android:id="@+id/chipTime"
-                                    android:foreground="@drawable/rounded_ripple_stadium"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:background="@drawable/pill_glacier"
-                                    android:fontFamily="monospace"
-                                    android:paddingHorizontal="10dp"
-                                    android:paddingVertical="5dp"
-                                    android:text="{time}"
-                                    android:textColor="@color/aurora_accent_dark"
-                                    android:textSize="11.5sp"
-                                    android:textStyle="bold" />
-                            </LinearLayout>
-                        </HorizontalScrollView>
-
+                        <!-- Mode Switcher: Webhook Template vs Custom Script -->
                         <LinearLayout
                             android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
-                            android:orientation="horizontal">
+                            android:layout_height="36dp"
+                            android:layout_marginBottom="12dp"
+                            android:background="@drawable/segmented_track_bg"
+                            android:orientation="horizontal"
+                            android:padding="3dp">
 
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/saveBarkApiButton"
-                                style="@style/Widget.Material3.Button"
+                            <TextView
+                                android:id="@+id/modeTemplateBtn"
                                 android:layout_width="0dp"
-                                android:layout_height="42dp"
-                                android:layout_marginEnd="10dp"
-                                android:layout_weight="1.1"
-                                android:background="@drawable/pill_white_primary"
-                                android:foreground="@drawable/rounded_ripple_stadium"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
-                                android:text="@string/save_remote_api"
-                                android:textColor="@color/aurora_cta_text"
-                                android:textSize="13.5sp"
-                                android:textStyle="bold"
-                                app:backgroundTint="@null"
-                                app:cornerRadius="999dp"
-                                app:elevation="0dp" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/sendTestForwardButton"
-                                style="@style/Widget.Material3.Button"
-                                android:layout_width="0dp"
-                                android:layout_height="42dp"
+                                android:layout_height="match_parent"
                                 android:layout_weight="1"
-                                android:background="@drawable/pill_secondary_soft"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
-                                android:text="发送测试转发"
-                                android:textColor="@color/aurora_accent_dark"
-                                android:textSize="13.5sp"
-                                android:textStyle="bold"
-                                app:backgroundTint="@null"
-                                app:cornerRadius="999dp"
-                                app:elevation="0dp" />
+                                android:background="@drawable/segmented_active_bg"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:foreground="@drawable/rounded_ripple_small"
+                                android:gravity="center"
+                                android:text="@string/mode_webhook_template"
+                                android:textColor="@color/aurora_accent"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/modeScriptBtn"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_weight="1"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:foreground="@drawable/rounded_ripple_small"
+                                android:gravity="center"
+                                android:text="@string/mode_custom_script"
+                                android:textColor="@color/aurora_text_secondary"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <!-- Webhook Template Mode Panel -->
+                        <LinearLayout
+                            android:id="@+id/webhookTemplatePanel"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical">
+
+                            <com.google.android.material.textfield.TextInputLayout
+                                android:id="@+id/barkApiInputLayout"
+                                style="@style/Widget.Material3.TextInputLayout.FilledBox"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:hint="@string/remote_api_label"
+                                app:boxBackgroundColor="@color/ios_bg_input"
+                                app:boxCornerRadiusBottomEnd="14dp"
+                                app:boxCornerRadiusBottomStart="14dp"
+                                app:boxCornerRadiusTopEnd="14dp"
+                                app:boxCornerRadiusTopStart="14dp"
+                                app:boxStrokeColor="@color/aurora_accent"
+                                app:boxStrokeWidth="0dp"
+                                app:boxStrokeWidthFocused="1.2dp"
+                                app:endIconMode="clear_text"
+                                app:helperText="@string/remote_api_helper">
+
+                                <com.google.android.material.textfield.TextInputEditText
+                                    android:id="@+id/barkApiInput"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="sans-serif"
+                                    android:inputType="textUri|textNoSuggestions"
+                                    android:lineSpacingExtra="2dp"
+                                    android:maxLines="2"
+                                    android:textColor="@color/aurora_text_primary"
+                                    android:textSize="13.5sp" />
+                            </com.google.android.material.textfield.TextInputLayout>
+
+                            <HorizontalScrollView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="10dp"
+                                android:scrollbars="none">
+
+                                <LinearLayout
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:orientation="horizontal">
+
+                                    <TextView
+                                        android:id="@+id/chipTitle"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginEnd="6dp"
+                                        android:background="@drawable/pill_glacier"
+                                        android:fontFamily="monospace"
+                                        android:foreground="@drawable/rounded_ripple_stadium"
+                                        android:paddingHorizontal="10dp"
+                                        android:paddingVertical="5dp"
+                                        android:text="{title}"
+                                        android:textColor="@color/aurora_accent_dark"
+                                        android:textSize="11.5sp"
+                                        android:textStyle="bold" />
+
+                                    <TextView
+                                        android:id="@+id/chipSender"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginEnd="6dp"
+                                        android:background="@drawable/pill_glacier"
+                                        android:fontFamily="monospace"
+                                        android:foreground="@drawable/rounded_ripple_stadium"
+                                        android:paddingHorizontal="10dp"
+                                        android:paddingVertical="5dp"
+                                        android:text="{sender}"
+                                        android:textColor="@color/aurora_accent_dark"
+                                        android:textSize="11.5sp"
+                                        android:textStyle="bold" />
+
+                                    <TextView
+                                        android:id="@+id/chipBody"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginEnd="6dp"
+                                        android:background="@drawable/pill_glacier"
+                                        android:fontFamily="monospace"
+                                        android:foreground="@drawable/rounded_ripple_stadium"
+                                        android:paddingHorizontal="10dp"
+                                        android:paddingVertical="5dp"
+                                        android:text="{body}"
+                                        android:textColor="@color/aurora_accent_dark"
+                                        android:textSize="11.5sp"
+                                        android:textStyle="bold" />
+
+                                    <TextView
+                                        android:id="@+id/chipTime"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:background="@drawable/pill_glacier"
+                                        android:fontFamily="monospace"
+                                        android:foreground="@drawable/rounded_ripple_stadium"
+                                        android:paddingHorizontal="10dp"
+                                        android:paddingVertical="5dp"
+                                        android:text="{time}"
+                                        android:textColor="@color/aurora_accent_dark"
+                                        android:textSize="11.5sp"
+                                        android:textStyle="bold" />
+                                </LinearLayout>
+                            </HorizontalScrollView>
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="12dp"
+                                android:orientation="horizontal">
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/saveBarkApiButton"
+                                    style="@style/Widget.Material3.Button"
+                                    android:layout_width="0dp"
+                                    android:layout_height="42dp"
+                                    android:layout_marginEnd="10dp"
+                                    android:layout_weight="1.1"
+                                    android:background="@drawable/pill_white_primary"
+                                    android:foreground="@drawable/rounded_ripple_stadium"
+                                    android:insetTop="0dp"
+                                    android:insetBottom="0dp"
+                                    android:stateListAnimator="@null"
+                                    android:text="@string/save_remote_api"
+                                    android:textColor="@color/aurora_cta_text"
+                                    android:textSize="13.5sp"
+                                    android:textStyle="bold"
+                                    app:backgroundTint="@null"
+                                    app:cornerRadius="999dp"
+                                    app:elevation="0dp"
+                                    app:rippleColor="@android:color/transparent" />
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/sendTestForwardButton"
+                                    style="@style/Widget.Material3.Button"
+                                    android:layout_width="0dp"
+                                    android:layout_height="42dp"
+                                    android:layout_weight="1"
+                                    android:background="@drawable/pill_secondary_soft"
+                                    android:foreground="@drawable/rounded_ripple_stadium"
+                                    android:insetTop="0dp"
+                                    android:insetBottom="0dp"
+                                    android:stateListAnimator="@null"
+                                    android:text="发送测试转发"
+                                    android:textColor="@color/aurora_accent_dark"
+                                    android:textSize="13.5sp"
+                                    android:textStyle="bold"
+                                    app:backgroundTint="@null"
+                                    app:cornerRadius="999dp"
+                                    app:elevation="0dp"
+                                    app:rippleColor="@android:color/transparent" />
+                            </LinearLayout>
+                        </LinearLayout>
+
+                        <!-- Custom Script Mode Panel -->
+                        <LinearLayout
+                            android:id="@+id/customScriptPanel"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:visibility="gone">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal"
+                                android:paddingBottom="8dp">
+
+                                <TextView
+                                    style="@style/AuroraRowTitle"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:text="JavaScript 脚本引擎"
+                                    android:textSize="13.5sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/scriptStatusBadge"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:background="@drawable/status_pill_warn"
+                                    android:paddingHorizontal="8dp"
+                                    android:paddingVertical="3dp"
+                                    android:text="未编写"
+                                    android:textColor="@color/aurora_amber"
+                                    android:textSize="11sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
+
+                            <LinearLayout
+                                android:id="@+id/scriptPreviewCard"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:background="@drawable/aurora_dialog_box_bg"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:foreground="@drawable/rounded_ripple"
+                                android:orientation="vertical"
+                                android:paddingHorizontal="12dp"
+                                android:paddingVertical="10dp">
+
+                                <TextView
+                                    android:id="@+id/scriptPreviewText"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:ellipsize="end"
+                                    android:fontFamily="monospace"
+                                    android:lineSpacingExtra="2.5dp"
+                                    android:maxLines="3"
+                                    android:minLines="3"
+                                    android:text="@string/script_empty_preview"
+                                    android:textColor="@color/aurora_text_secondary"
+                                    android:textSize="11.5sp" />
+                            </LinearLayout>
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:text="支持自定义提取短信内容、过滤忽略与调用任意 Webhook API"
+                                android:textColor="@color/aurora_text_tertiary"
+                                android:textSize="11.5sp" />
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="12dp"
+                                android:orientation="horizontal">
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/openScriptEditorButton"
+                                    style="@style/Widget.Material3.Button"
+                                    android:layout_width="0dp"
+                                    android:layout_height="42dp"
+                                    android:layout_marginEnd="10dp"
+                                    android:layout_weight="1.1"
+                                    android:background="@drawable/pill_white_primary"
+                                    android:foreground="@drawable/rounded_ripple_stadium"
+                                    android:insetTop="0dp"
+                                    android:insetBottom="0dp"
+                                    android:stateListAnimator="@null"
+                                    android:text="编辑脚本"
+                                    android:textColor="@color/aurora_cta_text"
+                                    android:textSize="13.5sp"
+                                    android:textStyle="bold"
+                                    app:backgroundTint="@null"
+                                    app:cornerRadius="999dp"
+                                    app:elevation="0dp"
+                                    app:rippleColor="@android:color/transparent" />
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/sendScriptTestButton"
+                                    style="@style/Widget.Material3.Button"
+                                    android:layout_width="0dp"
+                                    android:layout_height="42dp"
+                                    android:layout_weight="1"
+                                    android:background="@drawable/pill_secondary_soft"
+                                    android:foreground="@drawable/rounded_ripple_stadium"
+                                    android:insetTop="0dp"
+                                    android:insetBottom="0dp"
+                                    android:stateListAnimator="@null"
+                                    android:text="发送测试转发"
+                                    android:textColor="@color/aurora_accent_dark"
+                                    android:textSize="13.5sp"
+                                    android:textStyle="bold"
+                                    app:backgroundTint="@null"
+                                    app:cornerRadius="999dp"
+                                    app:elevation="0dp"
+                                    app:rippleColor="@android:color/transparent" />
+                            </LinearLayout>
                         </LinearLayout>
                     </LinearLayout>
 
@@ -757,7 +926,7 @@
                             android:background="@drawable/segmented_active_bg"
                             android:gravity="center"
                             android:text="全部"
-                            android:textColor="@color/aurora_text_primary"
+                            android:textColor="@color/aurora_accent"
                             android:textSize="12.5sp"
                             android:textStyle="bold" />
 
@@ -801,7 +970,7 @@
                             android:layout_height="match_parent"
                             android:layout_weight="1"
                             android:background="@android:color/transparent"
-                            android:hint="搜索号码、正文或验证码"
+                            android:hint="搜索号码或正文"
                             android:imeOptions="actionSearch"
                             android:importantForAutofill="no"
                             android:inputType="text"
@@ -815,6 +984,10 @@
                             android:id="@+id/smsSearchClearBtn"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:fontFamily="sans-serif-medium"
+                            android:foreground="@drawable/rounded_ripple_stadium"
                             android:paddingHorizontal="6dp"
                             android:paddingVertical="4dp"
                             android:text="清除"
@@ -865,13 +1038,15 @@
                                 android:foreground="@drawable/rounded_ripple_stadium"
                                 android:insetTop="0dp"
                                 android:insetBottom="0dp"
+                                android:stateListAnimator="@null"
                                 android:text="@string/permission_grant_action"
                                 android:textColor="@color/aurora_cta_text"
                                 android:textStyle="bold"
                                 android:visibility="gone"
                                 app:backgroundTint="@null"
                                 app:cornerRadius="999dp"
-                                app:elevation="0dp" />
+                                app:elevation="0dp"
+                                app:rippleColor="@android:color/transparent" />
                         </LinearLayout>
 
                         <ProgressBar
@@ -900,22 +1075,46 @@
                         android:visibility="gone" />
 
                     <com.google.android.material.button.MaterialButton
+                        android:id="@+id/ignoreSelectedButton"
+                        style="@style/Widget.Material3.Button"
+                        android:layout_width="0dp"
+                        android:layout_height="46dp"
+                        android:layout_marginEnd="10dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/pill_secondary_soft"
+                        android:foreground="@drawable/rounded_ripple_stadium"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:stateListAnimator="@null"
+                        android:textColor="@color/aurora_accent_dark"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        android:visibility="gone"
+                        app:backgroundTint="@null"
+                        app:cornerRadius="999dp"
+                        app:elevation="4dp"
+                        app:rippleColor="@android:color/transparent" />
+
+                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/forwardSelectedButton"
                         style="@style/Widget.Material3.Button"
-                        android:layout_width="match_parent"
+                        android:layout_width="0dp"
                         android:layout_height="46dp"
+                        android:layout_weight="1.15"
                         android:background="@drawable/pill_white_primary"
                         android:foreground="@drawable/rounded_ripple_stadium"
                         android:enabled="false"
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
-                        android:text="@string/sms_history_forward_none"
+                        android:stateListAnimator="@null"
+                        android:text="@string/sms_history_action_none"
                         android:textColor="@color/aurora_cta_text"
                         android:textSize="14.5sp"
                         android:textStyle="bold"
                         app:backgroundTint="@null"
                         app:cornerRadius="999dp"
-                        app:elevation="4dp" />
+                        app:elevation="4dp"
+                        app:rippleColor="@android:color/transparent" />
                 </LinearLayout>
             </FrameLayout>
 
@@ -960,6 +1159,7 @@
                             android:layout_height="wrap_content"
                             android:background="@drawable/pill_glacier"
                             android:fontFamily="monospace"
+                            android:fontFeatureSettings="tnum"
                             android:paddingHorizontal="8dp"
                             android:paddingVertical="2dp"
                             android:text="0 条"
@@ -980,22 +1180,23 @@
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:layout_weight="1"
-                    android:background="@drawable/glass_card_bg"
+                    android:background="@drawable/console_card_bg"
                     android:orientation="vertical">
 
                     <ScrollView
                         android:id="@+id/consoleScroll"
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
+                        android:clipToPadding="false"
                         android:fillViewport="true"
-                        android:padding="12dp">
+                        android:padding="14dp">
 
                         <TextView
                             android:id="@+id/consoleOutput"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:fontFamily="monospace"
-                            android:lineSpacingExtra="3dp"
+                            android:lineSpacingExtra="3.5dp"
                             android:textColor="@color/console_text"
                             android:textIsSelectable="true"
                             android:textSize="11.5sp" />
@@ -1020,6 +1221,7 @@
                         android:background="@android:color/transparent"
                         android:fontFamily="monospace"
                         android:hint="@string/console_input_hint"
+                        android:imeOptions="actionSend"
                         android:importantForAutofill="no"
                         android:inputType="textNoSuggestions"
                         android:maxLines="1"
@@ -1038,13 +1240,15 @@
                         android:insetBottom="0dp"
                         android:minWidth="58dp"
                         android:paddingHorizontal="12dp"
+                        android:stateListAnimator="@null"
                         android:text="@string/console_append"
                         android:textColor="@color/aurora_cta_text"
                         android:textSize="12.5sp"
                         android:textStyle="bold"
                         app:backgroundTint="@null"
                         app:cornerRadius="999dp"
-                        app:elevation="0dp" />
+                        app:elevation="0dp"
+                        app:rippleColor="@android:color/transparent" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -1089,11 +1293,16 @@
                             android:id="@+id/appVersionText"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="3dp"
+                            android:layout_marginTop="6dp"
+                            android:background="@drawable/pill_glacier"
                             android:fontFamily="monospace"
+                            android:fontFeatureSettings="tnum"
+                            android:paddingHorizontal="10dp"
+                            android:paddingVertical="3dp"
                             android:text="v1.2.4"
-                            android:textColor="@color/aurora_text_secondary"
-                            android:textSize="13sp" />
+                            android:textColor="@color/aurora_accent"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
                     </LinearLayout>
 
                     <!-- 版本与更新 -->
@@ -1147,8 +1356,12 @@
                             android:layout_marginHorizontal="16dp" />
 
                         <LinearLayout
+                            android:id="@+id/autoCheckUpdateRow"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:foreground="@drawable/rounded_ripple"
                             android:gravity="center_vertical"
                             android:minHeight="50dp"
                             android:orientation="horizontal"
@@ -1176,8 +1389,12 @@
                             android:layout_marginHorizontal="16dp" />
 
                         <LinearLayout
+                            android:id="@+id/hapticsRow"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:foreground="@drawable/rounded_ripple"
                             android:gravity="center_vertical"
                             android:minHeight="50dp"
                             android:orientation="horizontal"
@@ -1215,6 +1432,8 @@
                                 style="@style/AuroraSectionLabel"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
+                                android:paddingStart="0dp"
+                                android:paddingBottom="0dp"
                                 android:text="@string/theme_section_title" />
 
                             <LinearLayout

@@ -220,8 +220,8 @@ object UpdateChecker {
                 return parseReleaseBody(cachedBody, currentVersion)
             }
             UpdateCheckResult.Error("网络连接失败，请检查网络后重试")
-        } catch (e: Exception) {
-            UpdateCheckResult.Error("检查更新异常：${e.message ?: e.javaClass.simpleName}")
+        } catch (_: Exception) {
+            UpdateCheckResult.Error("检查更新时发生异常，请稍后重试")
         }
     }
 

@@ -10,6 +10,7 @@ import androidx.work.WorkerParameters
 import com.smsagent.keepalive.KeepAliveService
 import com.smsagent.observer.SmsObserver
 import com.smsagent.state.EventLogStore
+import com.smsagent.state.LogCodes
 import java.util.concurrent.TimeUnit
 
 /**
@@ -27,8 +28,9 @@ class KeepAliveWorker(
             if (missed > 0) {
                 EventLogStore.append(
                     applicationContext,
-                    "KeepAlive",
-                    "看门狗补查到 $missed 条遗漏短信并提交转发",
+                    "监听",
+                    LogCodes.SVC_WATCHDOG_FOUND,
+                    "定时巡检发现 $missed 条遗漏的新短信，已提交转发",
                 )
             }
             Result.success()
@@ -36,8 +38,9 @@ class KeepAliveWorker(
             Log.e(TAG, "KeepAlive watchdog failed", throwable)
             EventLogStore.append(
                 applicationContext,
-                "KeepAlive",
-                "看门狗任务异常：${throwable.javaClass.name}",
+                "失败",
+                LogCodes.ERR_WATCHDOG,
+                "定时保活巡检执行失败，稍后将自动重试",
             )
             Result.retry()
         }

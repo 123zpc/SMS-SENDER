@@ -4,7 +4,7 @@
 
 ## Description（一句话，中文）
 
-Android 短信自动转发应用：收到短信后按配置的 API 推送出去，支持验证码提取、失败自动重发。
+Android 短信自动转发应用：收到短信后按配置的 Webhook 模板或自定义 JavaScript 脚本提取内容并推送出去，支持失败自动重发。
 
 ## Topics（建议标签）
 
@@ -12,8 +12,9 @@ Android 短信自动转发应用：收到短信后按配置的 API 推送出去�
 android
 sms
 sms-forwarding
+webhook
+custom-script
 bark
-verification-code
 kotlin
 room
 workmanager

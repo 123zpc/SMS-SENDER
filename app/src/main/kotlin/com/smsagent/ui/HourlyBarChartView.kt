@@ -8,6 +8,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.Typeface
 import android.util.AttributeSet
 import android.view.View
 import android.view.animation.OvershootInterpolator
@@ -40,14 +41,21 @@ class HourlyBarChartView @JvmOverloads constructor(
         style = Paint.Style.FILL
         color = Color.parseColor("#242563EB")
     }
+    private val baselinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = ContextCompat.getColor(context, R.color.chart_baseline)
+    }
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#64748B")
+        color = ContextCompat.getColor(context, R.color.aurora_text_secondary)
+        typeface = Typeface.MONOSPACE
         textAlign = Paint.Align.CENTER
     }
     private val rect = RectF()
     private val glowRect = RectF()
 
     init {
+        val density = resources.displayMetrics.density
+        baselinePaint.strokeWidth = 0.8f * density
         labelPaint.textSize = 9.5f * resources.displayMetrics.scaledDensity
     }
 
@@ -112,6 +120,8 @@ class HourlyBarChartView @JvmOverloads constructor(
         val barW = (slotW * 0.48f).coerceIn(5f * density, 16f * density)
         val radius = barW * 0.5f
         val maxVal = (values.maxOrNull() ?: 0).coerceAtLeast(1)
+
+        canvas.drawLine(0f, chartBottom, w, chartBottom, baselinePaint)
 
         for (i in 0 until count) {
             val cx = slotW * i + slotW * 0.5f

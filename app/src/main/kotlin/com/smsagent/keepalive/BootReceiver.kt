@@ -4,7 +4,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.smsagent.state.ErrorTranslator
 import com.smsagent.state.EventLogStore
+import com.smsagent.state.LogCodes
 import com.smsagent.worker.KeepAliveWorker
 import com.smsagent.worker.SmsRetryWorker
 
@@ -19,7 +21,12 @@ class BootReceiver : BroadcastReceiver() {
 
         val appContext = context.applicationContext
         runCatching {
-            EventLogStore.append(appContext, "KeepAlive", "收到系统广播 $action，正在恢复保活服务")
+            EventLogStore.append(
+                appContext,
+                "监听",
+                LogCodes.SVC_RESTORED,
+                "检测到${ErrorTranslator.bootActionLabel(action)}，正在恢复短信监听服务",
+            )
             KeepAliveWorker.schedule(appContext)
             KeepAliveService.start(appContext)
             SmsRetryWorker.enqueueOnConnected(appContext)

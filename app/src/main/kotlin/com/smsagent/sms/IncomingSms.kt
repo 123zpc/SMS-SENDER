@@ -8,14 +8,8 @@ data class IncomingSms(
     val receivedAtMillis: Long,
     val systemSmsId: Long? = null,
 ) {
-    val verificationCode: String = VerificationCodeExtractor.extract(body)
-
     val title: String
-        get() = if (verificationCode.isNotBlank()) {
-            "验证码 $verificationCode"
-        } else {
-            "短信来自 $sender"
-        }
+        get() = "短信来自 $sender"
 
     companion object {
         fun fromMessages(messages: Array<out SmsMessage>, receivedAtMillis: Long): IncomingSms {

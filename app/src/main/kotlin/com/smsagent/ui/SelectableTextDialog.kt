@@ -7,7 +7,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import com.smsagent.R
 
 /**
@@ -28,9 +27,12 @@ object SelectableTextDialog {
             subtitleView.text = subtitle
         }
         bodyView.text = body
-        AlertDialog.Builder(context)
+        val dialog = AuroraDialogs.builder(context)
             .setView(view)
-            .setPositiveButton(R.string.sms_dialog_close) { dialog, _ -> dialog.dismiss() }
+            .setPositiveButton(R.string.sms_dialog_close) { d, _ ->
+                Haptics.tick(context)
+                d.dismiss()
+            }
             .setNeutralButton(R.string.console_copy) { _, _ ->
                 Haptics.tick(context)
                 val clipboard =
@@ -39,5 +41,6 @@ object SelectableTextDialog {
                 Toast.makeText(context, R.string.sms_copied, Toast.LENGTH_SHORT).show()
             }
             .show()
+        AuroraDialogs.style(dialog, context)
     }
 }

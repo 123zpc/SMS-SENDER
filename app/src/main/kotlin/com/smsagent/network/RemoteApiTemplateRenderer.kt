@@ -27,7 +27,6 @@ object RemoteApiTemplateRenderer {
             .replace(SmsTemplateFields.TOKEN_SENDER, encode(sms.sender))
             .replace(SmsTemplateFields.TOKEN_TIME, encode(TimeFormatter.format(sms.receivedAtMillis)))
             .replace(SmsTemplateFields.TOKEN_BODY, encode(sms.body))
-            .replace(SmsTemplateFields.TOKEN_CODE, encode(sms.verificationCode))
 
         return rendered.takeIf { it.toHttpUrlOrNull() != null }
     }

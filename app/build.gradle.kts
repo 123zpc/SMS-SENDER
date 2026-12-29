@@ -71,4 +71,5 @@ dependencies {
     implementation("androidx.work:work-runtime:$workVersion")
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("com.github.QWEA0:liquidglass:v2.0.11")
+    implementation("org.mozilla:rhino:1.8.1")
 }

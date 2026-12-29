@@ -3,7 +3,7 @@
      直接用 ?attr/selectableItemBackground 做 foreground 时水波纹是方形，
      会从卡片的圆角处溢出来。 -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="?attr/colorControlHighlight">
+    android:color="@color/aurora_ripple">
     <item android:id="@android:id/mask">
         <shape android:shape="rectangle">
             <corners android:radius="20dp" />

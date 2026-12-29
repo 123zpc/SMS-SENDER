@@ -62,10 +62,10 @@ class SparklineAreaView @JvmOverloads constructor(
     }
 
     private val emptyHintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = ContextCompat.getColor(context, R.color.aurora_text_tertiary)
+        color = ContextCompat.getColor(context, R.color.aurora_text_secondary)
         typeface = Typeface.MONOSPACE
         textAlign = Paint.Align.CENTER
-        alpha = 180
+        alpha = 210
     }
 
     private val linePath = Path()

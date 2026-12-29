@@ -57,4 +57,28 @@ interface SmsMessageDao {
 
     @Query("UPDATE sms_messages SET systemSmsId = :systemSmsId, updatedAtMillis = :updatedAtMillis WHERE id = :id")
     fun updateSystemSmsId(id: Long, systemSmsId: Long, updatedAtMillis: Long)
+
+    @Query("SELECT * FROM sms_messages ORDER BY updatedAtMillis ASC")
+    fun getAllMessages(): List<SmsMessageEntity>
+
+    @Query(
+        """
+        UPDATE sms_messages
+        SET status = :newStatus,
+            lastError = :reason,
+            updatedAtMillis = :updatedAtMillis
+        WHERE systemSmsId = :systemSmsId
+          AND status IN (:fromStatuses)
+        """,
+    )
+    fun updateStatusBySystemSmsId(
+        systemSmsId: Long,
+        fromStatuses: List<String>,
+        newStatus: String,
+        reason: String?,
+        updatedAtMillis: Long,
+    )
+
+    @Query("DELETE FROM sms_messages WHERE systemSmsId = :systemSmsId AND status = :status")
+    fun deleteBySystemSmsIdAndStatus(systemSmsId: Long, status: String)
 }

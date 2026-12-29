@@ -9,7 +9,6 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.smsagent.data.SmsForwardStatus
-import com.smsagent.sms.VerificationCodeExtractor
 import com.smsagent.ui.Haptics
 import com.smsagent.ui.MotionUtils
 import com.smsagent.ui.SelectableTextDialog
@@ -23,9 +22,10 @@ data class SmsHistoryItem(
     val isRead: Boolean,
     var isSelected: Boolean = false,
     var isForwarded: Boolean = false,
-    /** 最近一条转发记录的状态：SENT / FAILED / null（无记录）。 */
+    var isIgnored: Boolean = false,
+    /** 最近一条转发记录的状态：SENT / FAILED / SKIPPED / null（无记录）。 */
     var forwardStatus: String? = null,
-    /** 最近一条转发记录的失败原因（仅 FAILED 时有值）。 */
+    /** 最近一条转发记录的失败或忽略原因。 */
     var forwardError: String? = null,
     var isDetailExpanded: Boolean = false,
 )
@@ -43,7 +43,6 @@ class SmsHistoryAdapter(
         val bodyText: TextView = view.findViewById(R.id.smsBodyText)
         val unreadDot: View = view.findViewById(R.id.unreadDot)
         val tagRow: View = view.findViewById(R.id.smsTagRow)
-        val codeBadge: TextView = view.findViewById(R.id.smsCodeBadge)
         val forwardBadge: TextView = view.findViewById(R.id.smsForwardBadge)
         val detailText: TextView = view.findViewById(R.id.smsDetailText)
     }
@@ -51,12 +50,18 @@ class SmsHistoryAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val view = LayoutInflater.from(parent.context)
             .inflate(R.layout.item_sms_history, parent, false)
-        return ViewHolder(view)
+        return ViewHolder(view).also { holder ->
+            MotionUtils.attachPressSpring(holder.rowRoot, pressedScale = 0.985f)
+            MotionUtils.attachPressSpring(holder.forwardBadge, pressedScale = 0.94f)
+        }
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val item = items[position]
         val context = holder.itemView.context
+
+        MotionUtils.resetPressScale(holder.rowRoot)
+        MotionUtils.resetPressScale(holder.forwardBadge)
 
         holder.senderText.text = item.sender.ifBlank { "未知号码" }
         holder.timeText.text = TimeFormatter.format(item.timestamp)
@@ -64,15 +69,7 @@ class SmsHistoryAdapter(
         holder.checkbox.isChecked = item.isSelected
         holder.unreadDot.visibility = if (item.isRead) View.GONE else View.VISIBLE
 
-        val code = VerificationCodeExtractor.extract(item.body)
-        if (code.isNotBlank()) {
-            holder.codeBadge.visibility = View.VISIBLE
-            holder.codeBadge.text = "验证码 $code"
-        } else {
-            holder.codeBadge.visibility = View.GONE
-        }
-
-        // 状态只显示成功 / 失败 / 未转发；点状态再看具体原因。
+        // 状态只显示成功 / 失败 / 忽略转发 / 未转发；点状态再看具体原因。
         when (item.forwardStatus) {
             SmsForwardStatus.SENT -> {
                 holder.forwardBadge.text = "成功"
@@ -88,6 +85,13 @@ class SmsHistoryAdapter(
                 )
                 holder.forwardBadge.setBackgroundResource(R.drawable.status_pill_error)
             }
+            SmsForwardStatus.SKIPPED -> {
+                holder.forwardBadge.text = "忽略转发"
+                holder.forwardBadge.setTextColor(
+                    ContextCompat.getColor(context, R.color.aurora_amber),
+                )
+                holder.forwardBadge.setBackgroundResource(R.drawable.status_pill_warn)
+            }
             else -> {
                 holder.forwardBadge.text = "未转发"
                 holder.forwardBadge.setTextColor(
@@ -99,16 +103,18 @@ class SmsHistoryAdapter(
         holder.detailText.text = when (item.forwardStatus) {
             SmsForwardStatus.FAILED ->
                 item.forwardError?.trim().orEmpty().ifBlank { "转发失败，未记录具体原因" }
+            SmsForwardStatus.SKIPPED ->
+                item.forwardError?.trim().orEmpty().ifBlank { "已忽略转发，不计入未转发数量" }
             SmsForwardStatus.SENT -> "转发成功"
-            else -> "尚未转发，可勾选后转发"
+            else -> "尚未转发，可勾选后转发或忽略"
         }
         holder.detailText.visibility = if (item.isDetailExpanded) View.VISIBLE else View.GONE
         holder.forwardBadge.setOnClickListener {
             Haptics.tick(context)
             item.isDetailExpanded = !item.isDetailExpanded
-            val position = holder.bindingAdapterPosition
-            if (position != RecyclerView.NO_POSITION) {
-                notifyItemChanged(position)
+            val pos = holder.bindingAdapterPosition
+            if (pos != RecyclerView.NO_POSITION) {
+                notifyItemChanged(pos)
             }
         }
         holder.tagRow.visibility = View.VISIBLE
@@ -116,8 +122,6 @@ class SmsHistoryAdapter(
         holder.rowRoot.setBackgroundResource(
             if (item.isSelected) R.drawable.glass_card_selected_bg else R.drawable.glass_card_bg,
         )
-
-        MotionUtils.attachPressSpring(holder.rowRoot)
 
         val toggleSelection = {
             Haptics.tick(context)

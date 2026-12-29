@@ -18,7 +18,9 @@ import com.smsagent.MainActivity
 import com.smsagent.update.UpdatePreferences
 import com.smsagent.R
 import com.smsagent.observer.SmsObserver
+import com.smsagent.state.ErrorTranslator
 import com.smsagent.state.EventLogStore
+import com.smsagent.state.LogCodes
 import com.smsagent.worker.KeepAliveWorker
 import com.smsagent.worker.SmsRetryWorker
 
@@ -33,7 +35,7 @@ class KeepAliveService : Service() {
             return
         }
         registerSmsObserverIfPossible()
-        EventLogStore.append(this, "KeepAlive", "低功耗前台服务已启动")
+        EventLogStore.append(this, "监听", LogCodes.SVC_STARTED, "后台短信监听服务已启动")
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -47,7 +49,12 @@ class KeepAliveService : Service() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        EventLogStore.append(applicationContext, "KeepAlive", "应用任务被划掉，已安排看门狗恢复监听")
+        EventLogStore.append(
+            applicationContext,
+            "监听",
+            LogCodes.SVC_TASK_REMOVED,
+            "应用被从后台划掉，已安排自动恢复监听",
+        )
         KeepAliveWorker.schedule(applicationContext)
         SmsRetryWorker.enqueueOnConnected(applicationContext)
         start(applicationContext)
@@ -55,7 +62,12 @@ class KeepAliveService : Service() {
     }
 
     override fun onTimeout(startId: Int, fgsType: Int) {
-        EventLogStore.append(applicationContext, "KeepAlive", "前台服务达到系统时长上限，交由看门狗接管")
+        EventLogStore.append(
+            applicationContext,
+            "监听",
+            LogCodes.SVC_TIMEOUT,
+            "后台监听达到系统时长上限，已交由定时巡检继续守护",
+        )
         KeepAliveWorker.schedule(applicationContext)
         stopSelf(startId)
     }
@@ -65,7 +77,7 @@ class KeepAliveService : Service() {
     override fun onDestroy() {
         smsObserver?.close()
         smsObserver = null
-        EventLogStore.append(this, "KeepAlive", "低功耗前台服务已停止")
+        EventLogStore.append(this, "监听", LogCodes.SVC_STOPPED, "后台短信监听服务已停止")
         super.onDestroy()
     }
 
@@ -96,8 +108,9 @@ class KeepAliveService : Service() {
             Log.e(TAG, "Enter foreground mode failed", throwable)
             EventLogStore.append(
                 this,
-                "KeepAlive",
-                "进入前台模式失败：${throwable.javaClass.name}",
+                "失败",
+                LogCodes.ERR_FOREGROUND_START,
+                ErrorTranslator.explainForegroundServiceError(throwable),
             )
             false
         }
@@ -166,8 +179,9 @@ class KeepAliveService : Service() {
                 Log.e(TAG, "Start keep alive service failed", throwable)
                 EventLogStore.append(
                     appContext,
-                    "KeepAlive",
-                    "启动前台服务失败：${throwable.javaClass.name}",
+                    "失败",
+                    LogCodes.ERR_FOREGROUND_START,
+                    ErrorTranslator.explainForegroundServiceError(throwable),
                 )
             }
         }

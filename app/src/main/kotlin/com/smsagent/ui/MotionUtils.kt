@@ -18,32 +18,48 @@ object MotionUtils {
     }
 
     /**
-     * Attaches a subtle tactile press-down (scale 0.97) and spring-release bounce
+     * Attaches a subtle tactile press-down and spring-release bounce
      * without interfering with normal click handling.
+     * Skips disabled or non-clickable views so they can never get stuck scaled down
+     * when Android drops ACTION_UP/ACTION_CANCEL.
      */
-    fun attachPressSpring(view: View) {
+    fun attachPressSpring(view: View, pressedScale: Float = 0.975f) {
         view.setOnTouchListener { v, event ->
             if (!isAnimationEnabled()) return@setOnTouchListener false
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    if (!v.isEnabled || (!v.isClickable && !v.isLongClickable)) {
+                        return@setOnTouchListener false
+                    }
+                    v.animate().cancel()
                     v.animate()
-                        .scaleX(0.965f)
-                        .scaleY(0.965f)
-                        .setDuration(90L)
+                        .scaleX(pressedScale)
+                        .scaleY(pressedScale)
+                        .setDuration(85L)
                         .setInterpolator(DecelerateInterpolator())
                         .start()
                 }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_OUTSIDE -> {
+                    v.animate().cancel()
                     v.animate()
                         .scaleX(1f)
                         .scaleY(1f)
-                        .setDuration(240L)
-                        .setInterpolator(OvershootInterpolator(1.6f))
+                        .setDuration(220L)
+                        .setInterpolator(OvershootInterpolator(1.4f))
                         .start()
                 }
             }
             false
         }
+    }
+
+    /**
+     * Cancels pending press animations and restores resting scale (useful for recycled rows).
+     */
+    fun resetPressScale(view: View) {
+        view.animate().cancel()
+        view.scaleX = 1f
+        view.scaleY = 1f
     }
 
     /**

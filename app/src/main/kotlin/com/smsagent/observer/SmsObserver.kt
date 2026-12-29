@@ -14,6 +14,7 @@ import com.smsagent.dispatcher.SmsSource
 import com.smsagent.sms.IncomingSms
 import com.smsagent.state.AgentStateStore
 import com.smsagent.state.EventLogStore
+import com.smsagent.state.LogCodes
 
 class SmsObserver private constructor(
     private val appContext: Context,
@@ -42,7 +43,12 @@ class SmsObserver private constructor(
         val latestId = queryMessages(appContext, minIdExclusive = 0L, limit = 1).firstOrNull()?.id ?: return
         if (AgentStateStore.getLastObservedSmsId(appContext) == 0L) {
             AgentStateStore.saveLastObservedSmsId(appContext, latestId)
-            EventLogStore.append(appContext, "ContentObserver", "已记录短信库初始位置：id=$latestId")
+            EventLogStore.append(
+                appContext,
+                "监听",
+                LogCodes.SVC_INBOX_SEEDED,
+                "已记下当前最新短信位置，后续只转发新收到的短信",
+            )
         }
     }
 
@@ -83,7 +89,12 @@ class SmsObserver private constructor(
         ): Int {
             if (!hasReadSmsPermission(appContext)) {
                 if (triggerUri != null) {
-                    EventLogStore.append(appContext, "ContentObserver", "缺少 READ_SMS 权限，无法读取短信库")
+                    EventLogStore.append(
+                        appContext,
+                        "权限",
+                        LogCodes.ERR_NO_READ_SMS_PERM,
+                        "缺少读取短信权限，无法监控收件箱",
+                    )
                 }
                 return 0
             }
@@ -109,8 +120,9 @@ class SmsObserver private constructor(
                 AgentStateStore.saveLastObservedSmsId(appContext, latestId)
                 EventLogStore.append(
                     appContext,
-                    "ContentObserver",
-                    "短信观察指针未初始化，已自动校准：lastSeenId=$lastSeenId，latestId=$latestId",
+                    "监听",
+                    LogCodes.SVC_INBOX_CALIBRATED,
+                    "首次启用收件箱监控，已自动对齐最新位置（避免重复发送旧短信）",
                 )
             }
 
@@ -124,10 +136,12 @@ class SmsObserver private constructor(
 
             val nextCursor = maxOf(lastSeenId, latestId)
             AgentStateStore.saveLastObservedSmsId(appContext, nextCursor)
+            val way = if (triggerUri != null) "收到系统变动提醒" else "定时巡检补查"
             EventLogStore.append(
                 appContext,
-                "ContentObserver",
-                "短信库变化：uri=${triggerUri ?: "SWEEP"}，new=${newMessages.size}，latestId=$nextCursor",
+                "短信",
+                LogCodes.SMS_INBOX_FOUND,
+                "收件箱发现 ${newMessages.size} 条新短信（$way），准备处理",
             )
 
             newMessages.forEach { providerMessage ->
@@ -182,8 +196,9 @@ class SmsObserver private constructor(
                 Log.e(TAG, "Query inbox sms failed", throwable)
                 EventLogStore.append(
                     appContext,
-                    "ContentObserver",
-                    "读取短信库失败：${throwable.javaClass.name}",
+                    "失败",
+                    LogCodes.ERR_INBOX_QUERY,
+                    "读取系统收件箱失败，请确认短信读取权限已开启",
                 )
                 emptyList()
             }
@@ -192,7 +207,12 @@ class SmsObserver private constructor(
         fun register(context: Context): SmsObserver? {
             val appContext = context.applicationContext
             if (!hasReadSmsPermission(appContext)) {
-                EventLogStore.append(appContext, "ContentObserver", "未注册：缺少 READ_SMS 权限")
+                EventLogStore.append(
+                    appContext,
+                    "权限",
+                    LogCodes.ERR_NO_READ_SMS_PERM,
+                    "未开启收件箱监控：缺少读取短信权限",
+                )
                 return null
             }
 
@@ -208,7 +228,12 @@ class SmsObserver private constructor(
                 true,
                 observer,
             )
-            EventLogStore.append(appContext, "ContentObserver", "已注册 content://sms 监听")
+            EventLogStore.append(
+                appContext,
+                "监听",
+                LogCodes.SVC_OBSERVER_READY,
+                "已开启收件箱实时监控，防止系统漏发短信广播",
+            )
             return observer
         }
 
