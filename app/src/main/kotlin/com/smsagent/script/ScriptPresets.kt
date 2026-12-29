@@ -179,7 +179,7 @@ object ScriptPresets {
         ),
     )
 
-    const val API_REFERENCE_DOC: String = """
+    val API_REFERENCE_DOC: String = """
 入口函数（推荐）：
   function onSms(sms, ctx) { ... }
   也支持 handle / main 或直接顶层执行语句并返回结果。
