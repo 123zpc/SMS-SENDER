@@ -95,6 +95,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tabStatusContainer: View
     private lateinit var liquidGlassNavBar: LiquidGlassTabBar
     private var currentTabIndex: Int = TAB_CONFIG
+    // 代码同步 tabBar 选中态时，库会触发 onTabSelected；置位期间忽略它，避免递归切页。
+    private var suppressTabSelectedCallback = false
 
     // Tab 0: Config
     private lateinit var configContentColumn: ViewGroup
@@ -798,6 +800,7 @@ class MainActivity : AppCompatActivity() {
             ),
         )
         liquidGlassNavBar.onTabSelected = { index ->
+            if (suppressTabSelectedCallback) return@onTabSelected
             Haptics.tick(this)
             switchTab(index, animate = true)
         }
@@ -815,6 +818,14 @@ class MainActivity : AppCompatActivity() {
         val incoming = containerForTab(index)
         val slideRight = index > currentTabIndex
         currentTabIndex = index
+        // 程序切页（重建后恢复选中页）也要同步 tabBar 的选中态，否则 setTabs 重置为
+        // 第 0 个后，页在“关于”、底栏却亮着“配置”。库的 selectedIndex 会触发回调，
+        // 用标记压住，避免递归切页；已是目标页时不重复设。
+        if (liquidGlassNavBar.selectedIndex != index) {
+            suppressTabSelectedCallback = true
+            liquidGlassNavBar.selectedIndex = index
+            suppressTabSelectedCallback = false
+        }
         auroraBackgroundView.setTabFocus(index, 4, animate = animate)
 
         if (animate) {
