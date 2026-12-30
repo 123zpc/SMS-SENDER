@@ -174,14 +174,14 @@ Android 短信自动转发应用。收到短信后可通过 Webhook URL 模板�
 GitHub Actions（`.github/workflows/android-build.yml`）：
 
 - 推送到 `main` / `develop` 分支：运行单元测试（`testDebugUnitTest`）并构建调试包，产物上传为 artifact，不发版。
-- 推送 `v*` 标签：运行单元测试并构建 Release 包后自动创建正式 Release，附带按版本命名的 APK 与 SHA-256 校验文件。
+- 推送 `v*` 标签：运行单元测试并构建 Release 包后自动创建正式 Release，附带按版本命名的 APK、SHA-256 校验文件与更新说明（`.notes.txt`）。更新说明优先读取附注标签内容，轻量标签则自动汇总上个版本以来的提交记录。
 
 版本号只从 tag 来（BlueLink 模式）：构建时取 tag 去掉 `v` 当 versionName（例如 `v1.3.4` → `1.3.4`），versionCode 由版本号算出；发版只打 tag，不改代码。tag 必须是 `vX.Y.Z` 格式，否则构建直接失败。
 
 发版流程：先合入 `main`，再打标签并推送，例如：
 
 ```bash
-git tag v1.3.4
+git tag -a v1.3.4 -m "本次更新说明"
 git push origin v1.3.4
 ```
 

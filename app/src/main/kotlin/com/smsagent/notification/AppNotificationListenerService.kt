@@ -1,10 +1,13 @@
 package com.smsagent.notification
 
 import android.app.Notification
+import android.app.Person
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -42,19 +45,22 @@ class AppNotificationListenerService : NotificationListenerService() {
         }
 
         val extras = notification.extras ?: return
-        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
-        val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim().orEmpty()
-        val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
-        val content = bigText.ifBlank { text }
-        if (title.isBlank() && content.isBlank()) return
-
         val appName = resolveAppName(appContext, pkg)
-        val body = when {
-            title.isBlank() -> content
-            content.isBlank() -> title
-            title == appName || content.startsWith(title) -> content
-            else -> "$title\n$content"
-        }
+        val body = NotificationContentExtractor.composeBody(
+            NotificationContentExtractor.RawFields(
+                appName = appName,
+                title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty(),
+                bigTitle = extras.getCharSequence(Notification.EXTRA_TITLE_BIG)?.toString().orEmpty(),
+                subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty(),
+                text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty(),
+                bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty(),
+                textLines = extractTextLines(extras),
+                messages = extractMessages(extras),
+                summaryText = extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT)?.toString().orEmpty(),
+                tickerText = notification.tickerText?.toString().orEmpty(),
+            ),
+        )
+        if (body.isBlank()) return
 
         val dedupKey = "$pkg|${sbn.key}"
         val signature = body.hashCode()
@@ -78,6 +84,38 @@ class AppNotificationListenerService : NotificationListenerService() {
             val appInfo = pm.getApplicationInfo(packageName, 0)
             pm.getApplicationLabel(appInfo).toString().ifBlank { packageName }
         }.getOrDefault(packageName)
+    }
+
+    private fun extractTextLines(extras: Bundle): List<String> {
+        return runCatching {
+            extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+                ?.mapNotNull { it?.toString()?.trim()?.takeIf { line -> line.isNotEmpty() } }
+                .orEmpty()
+        }.getOrDefault(emptyList())
+    }
+
+    @Suppress("DEPRECATION")
+    private fun extractMessages(extras: Bundle): List<String> {
+        return runCatching {
+            val raw = extras.getParcelableArray(Notification.EXTRA_MESSAGES) ?: return emptyList()
+            raw.mapNotNull { item ->
+                val bundle = item as? Bundle ?: return@mapNotNull null
+                val msgText = bundle.getCharSequence("text")?.toString()?.trim().orEmpty()
+                if (msgText.isEmpty()) return@mapNotNull null
+                val senderName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    bundle.getParcelable<Person>("sender_person")?.name?.toString()?.trim().orEmpty()
+                } else {
+                    ""
+                }.ifBlank {
+                    bundle.getCharSequence("sender")?.toString()?.trim().orEmpty()
+                }
+                if (senderName.isNotEmpty() && !msgText.startsWith("$senderName:")) {
+                    "$senderName: $msgText"
+                } else {
+                    msgText
+                }
+            }
+        }.getOrDefault(emptyList())
     }
 
     companion object {

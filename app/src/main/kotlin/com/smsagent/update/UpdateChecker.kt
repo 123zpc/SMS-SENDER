@@ -6,7 +6,9 @@ import android.os.Looper
 import com.smsagent.R
 import com.smsagent.network.HttpClientProvider
 import com.smsagent.util.TimeFormatter
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.nio.charset.StandardCharsets
 import kotlin.concurrent.thread
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -20,6 +22,7 @@ object UpdateChecker {
         "https://api.github.com/repos/123zpc/SMS-SENDER/releases/latest"
     private const val LATEST_RELEASE_PAGE =
         "https://github.com/123zpc/SMS-SENDER/releases/latest"
+    private const val MAX_DIRECT_TEXT_BYTES = 16 * 1024
 
     private val client: OkHttpClient = HttpClientProvider.create(
         connectTimeoutSec = 5,
@@ -55,8 +58,6 @@ object UpdateChecker {
         val cachedBody = UpdatePreferences.getCachedBody(context)
 
         // 首选跳转检查：不走 API，没有次数限制，手动点也不用等——每次点都真去问一次最新版。
-        // （之前是先查 30 分钟节流，节流一到就直接返回旧缓存，跳转根本没跑；
-        // 再加上节流值错写成 30 小时，等于检查更新永远报已是最新。）
         checkViaRedirect(context, currentVersion)?.let { return it }
 
         // 跳转检查拿不到结果时：30 分钟内已经成功查过一次，直接用缓存，不再发请求。
@@ -90,19 +91,42 @@ object UpdateChecker {
                         latestTag = tagName,
                     )
                 }
-                // 有新版：再调一次 API 拿完整信息（更新日志、APK 大小），失败也不影响更新。
-                val apiResult = fetchReleaseInfo(context, currentVersion)
-                if (apiResult != null) return apiResult
+                // 有新版：先尝试 API 获取完整信息，缺失字段或限流时再从 Release 直链附件兜底。
+                val apiResult = fetchReleaseInfo(context, currentVersion, expectedTag = tagName)
+                if (apiResult is UpdateCheckResult.UpdateAvailable) {
+                    val backfilledNotes = if (apiResult.info.changelog == ReleaseNotesParser.EMPTY_PLACEHOLDER) {
+                        fetchDirectReleaseNotes(tagName, currentVersion)
+                    } else {
+                        null
+                    }
+                    val backfilledSha = if (apiResult.info.apkSha256 == null) {
+                        fetchDirectApkSha256(tagName, currentVersion)
+                    } else {
+                        null
+                    }
+                    return UpdateCheckResult.UpdateAvailable(
+                        apiResult.info.copy(
+                            changelog = backfilledNotes ?: apiResult.info.changelog,
+                            apkSha256 = backfilledSha ?: apiResult.info.apkSha256,
+                        ),
+                    )
+                }
+
+                val apkUrl = downloadUrlForTag(tagName)
+                val directNotes = fetchDirectReleaseNotes(tagName, currentVersion)
+                val directSha256 = fetchDirectApkSha256(tagName, currentVersion)
+                val directSize = fetchDirectApkSize(apkUrl, currentVersion)
                 UpdateCheckResult.UpdateAvailable(
                     UpdateInfo(
                         tagName = tagName,
                         versionName = VersionComparator.normalize(tagName),
                         releaseName = tagName,
-                        changelog = "此版本未附带更新说明",
+                        changelog = ReleaseNotesParser.normalizeReleaseNotes(directNotes),
                         htmlUrl = finalUrl,
-                        apkDownloadUrl = downloadUrlForTag(tagName),
-                        apkSizeBytes = 0L,
+                        apkDownloadUrl = apkUrl,
+                        apkSizeBytes = directSize,
                         publishedAt = "",
+                        apkSha256 = directSha256,
                     ),
                 )
             }
@@ -117,24 +141,109 @@ object UpdateChecker {
             "$tagName/SMS-SENDER-$tagName.apk"
     }
 
-    /** 调 API 拿最新 Release 的完整信息；任何失败都返回 null（调用方用跳转结果兜底）。 */
-    private fun fetchReleaseInfo(context: Context, currentVersion: String): UpdateCheckResult? {
+    private fun notesUrlForTag(tagName: String): String {
+        return "https://github.com/123zpc/SMS-SENDER/releases/download/" +
+            "$tagName/SMS-SENDER-$tagName.notes.txt"
+    }
+
+    private fun sha256UrlForTag(tagName: String): String {
+        return "https://github.com/123zpc/SMS-SENDER/releases/download/" +
+            "$tagName/SMS-SENDER-$tagName.apk.sha256"
+    }
+
+    private fun fetchDirectText(
+        url: String,
+        currentVersion: String,
+        maxBytes: Int = MAX_DIRECT_TEXT_BYTES,
+    ): String? {
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", "SMS-SENDER/$currentVersion")
+            .get()
+            .build()
+        return try {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return null
+                val out = ByteArrayOutputStream()
+                val buffer = ByteArray(2048)
+                var total = 0
+                response.body.byteStream().use { input ->
+                    while (total < maxBytes) {
+                        val remaining = maxBytes - total
+                        val read = input.read(buffer, 0, minOf(buffer.size, remaining))
+                        if (read <= 0) break
+                        out.write(buffer, 0, read)
+                        total += read
+                    }
+                }
+                val text = out.toString(StandardCharsets.UTF_8.name())
+                text.takeIf { it.isNotBlank() }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun fetchDirectReleaseNotes(tagName: String, currentVersion: String): String? {
+        val raw = fetchDirectText(notesUrlForTag(tagName), currentVersion) ?: return null
+        val normalized = ReleaseNotesParser.normalizeReleaseNotes(raw)
+        return normalized.takeUnless { it == ReleaseNotesParser.EMPTY_PLACEHOLDER }
+    }
+
+    private fun fetchDirectApkSha256(tagName: String, currentVersion: String): String? {
+        val raw = fetchDirectText(sha256UrlForTag(tagName), currentVersion, maxBytes = 1024)
+            ?: return null
+        return ReleaseNotesParser.parseSha256File(raw)
+    }
+
+    private fun fetchDirectApkSize(apkUrl: String, currentVersion: String): Long {
+        val request = Request.Builder()
+            .url(apkUrl)
+            .header("User-Agent", "SMS-SENDER/$currentVersion")
+            .head()
+            .build()
+        return try {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return 0L
+                val length = response.header("Content-Length")?.trim()?.toLongOrNull() ?: 0L
+                if (length > 0L) length else 0L
+            }
+        } catch (_: Exception) {
+            0L
+        }
+    }
+
+    /** 调 API 拿最新 Release 的完整信息；仅在缓存 tag 匹配 expectedTag 时携带旧 ETag，避免 304 误用旧版缓存。 */
+    private fun fetchReleaseInfo(
+        context: Context,
+        currentVersion: String,
+        expectedTag: String,
+    ): UpdateCheckResult? {
         val cachedBody = UpdatePreferences.getCachedBody(context)
+        val cachedTag = cachedBody?.let {
+            runCatching { JSONObject(it).optString("tag_name", "").trim() }.getOrNull()
+        }
+        val expectedNormalized = VersionComparator.normalize(expectedTag)
+        val cacheMatchesExpected = !cachedTag.isNullOrBlank() &&
+            VersionComparator.normalize(cachedTag) == expectedNormalized
+
         val requestBuilder = Request.Builder()
             .url(LATEST_RELEASE_API)
             .header("Accept", "application/vnd.github+json")
             .header("User-Agent", "SMS-SENDER/$currentVersion")
         val etag = UpdatePreferences.getCachedEtag(context)
-        if (!etag.isNullOrBlank()) {
+        if (!etag.isNullOrBlank() && cacheMatchesExpected) {
             requestBuilder.header("If-None-Match", etag)
         }
         return try {
             client.newCall(requestBuilder.get().build()).execute().use { response ->
                 when (response.code) {
                     304 -> {
-                        if (cachedBody.isNullOrBlank()) return null
+                        if (!cacheMatchesExpected || cachedBody.isNullOrBlank()) return null
                         val cached = parseReleaseBody(cachedBody, currentVersion)
-                        if (cached is UpdateCheckResult.UpdateAvailable) {
+                        if (cached is UpdateCheckResult.UpdateAvailable &&
+                            VersionComparator.normalize(cached.info.tagName) == expectedNormalized
+                        ) {
                             UpdatePreferences.markCheckedNow(context)
                             return cached
                         }
@@ -148,7 +257,13 @@ object UpdateChecker {
                 UpdatePreferences.saveCachedRelease(context, response.header("ETag"), body)
                 UpdatePreferences.markCheckedNow(context)
                 val parsed = parseReleaseBody(body, currentVersion)
-                if (parsed is UpdateCheckResult.UpdateAvailable) parsed else null
+                if (parsed is UpdateCheckResult.UpdateAvailable &&
+                    VersionComparator.normalize(parsed.info.tagName) == expectedNormalized
+                ) {
+                    parsed
+                } else {
+                    null
+                }
             }
         } catch (_: Exception) {
             null
@@ -245,7 +360,7 @@ object UpdateChecker {
 
         val releaseName = json.optString("name", "").trim().ifBlank { tagName }
         val rawNotes = if (json.isNull("body")) "" else json.optString("body", "")
-        val changelog = rawNotes.trim().ifBlank { "此版本未附带更新说明" }
+        val changelog = ReleaseNotesParser.normalizeReleaseNotes(rawNotes)
         val htmlUrl = json.optString("html_url", "").trim().ifBlank { RELEASES_PAGE_URL }
         val publishedAt = json.optString("published_at", "").trim()
 
