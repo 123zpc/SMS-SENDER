@@ -1,9 +1,9 @@
 package com.smsagent.network
 
-import android.net.Uri
 import com.smsagent.sms.IncomingSms
 import com.smsagent.sms.SmsTemplateFields
 import com.smsagent.util.TimeFormatter
+import com.smsagent.util.UrlEncoding
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 object RemoteApiTemplateRenderer {
@@ -67,6 +67,6 @@ object RemoteApiTemplateRenderer {
     }
 
     private fun encode(value: String): String {
-        return Uri.encode(value)
+        return UrlEncoding.encode(value)
     }
 }

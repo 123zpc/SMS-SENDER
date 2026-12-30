@@ -100,10 +100,12 @@
     <string name="sms_history_unselect_all">取消全选</string>
     <string name="sms_history_forward_selected">转发已选 (%1$d)</string>
     <string name="sms_history_forward_none">选择短信后转发</string>
+    <string name="sms_history_forward_none_notification">选择通知后转发</string>
     <string name="sms_history_action_none">选择短信后可转发或忽略</string>
     <string name="sms_history_ignore_selected">忽略转发 (%1$d)</string>
     <string name="sms_history_unignore_selected">取消忽略 (%1$d)</string>
     <string name="sms_history_forward_trigger_toast">已提交 %1$d 条短信手动转发，结果可在日志中查看</string>
+    <string name="sms_history_forward_trigger_toast_generic">已提交 %1$d 条记录手动转发，结果可在日志中查看</string>
     <string name="sms_history_selected_count">已选 %1$d 条</string>
     <string name="open_sms_history">手动转发历史短信</string>
     <string name="sms_dialog_close">关闭</string>

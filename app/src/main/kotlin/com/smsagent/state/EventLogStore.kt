@@ -3,6 +3,7 @@ package com.smsagent.state
 import android.content.Context
 import com.smsagent.util.TimeFormatter
 import java.util.Locale
+import java.util.concurrent.CopyOnWriteArraySet
 
 object EventLogStore {
 
@@ -13,8 +14,23 @@ object EventLogStore {
     private const val SEPARATOR = "\n\n"
     private const val EXPORT_SEPARATOR = "\n\n============================================================\n\n"
     private val lock = Any()
+    private val listeners = CopyOnWriteArraySet<() -> Unit>()
     private var cachedEvents: MutableList<String>? = null
     private var cachedSequence: Long? = null
+
+    fun addListener(listener: () -> Unit) {
+        listeners.add(listener)
+    }
+
+    fun removeListener(listener: () -> Unit) {
+        listeners.remove(listener)
+    }
+
+    private fun notifyListeners() {
+        listeners.forEach { listener ->
+            runCatching { listener() }
+        }
+    }
 
     fun append(context: Context, tag: String, code: String, message: String) {
         append(context, "$tag · $code", message)
@@ -38,6 +54,7 @@ object EventLogStore {
                 .putString(KEY_EVENTS, events.joinToString(SEPARATOR))
                 .apply()
         }
+        notifyListeners()
     }
 
     fun getEventText(context: Context): String = synchronized(lock) {
@@ -77,6 +94,7 @@ object EventLogStore {
                 .remove(KEY_EVENT_SEQUENCE)
                 .apply()
         }
+        notifyListeners()
     }
 
     private fun ensureLoaded(context: Context) {

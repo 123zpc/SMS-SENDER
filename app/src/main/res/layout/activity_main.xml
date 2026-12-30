@@ -758,7 +758,7 @@
                         android:layout_marginHorizontal="16dp"
                         android:layout_marginTop="2dp"
                         android:layout_marginBottom="8dp"
-                        app:auroraSegmentTextSize="12.5sp"
+                        app:auroraSegmentTextSize="11.5sp"
                         app:auroraSurfaceStyle="canvasBar" />
 
                     <!-- Compact SMS Search Bar -->
@@ -786,7 +786,7 @@
                             android:layout_height="match_parent"
                             android:layout_weight="1"
                             android:background="@android:color/transparent"
-                            android:hint="搜索号码或正文"
+                            android:hint="搜索号码、应用或正文"
                             android:imeOptions="actionSearch"
                             android:importantForAutofill="no"
                             android:inputType="text"

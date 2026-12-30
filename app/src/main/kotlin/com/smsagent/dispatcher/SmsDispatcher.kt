@@ -18,10 +18,19 @@ import com.smsagent.state.EventLogStore
 import com.smsagent.state.LogCodes
 import com.smsagent.util.ProcessNameProvider
 import com.smsagent.worker.SmsRetryWorker
-import java.util.concurrent.Executors
 import java.util.Locale
+import java.util.concurrent.CopyOnWriteArraySet
+import java.util.concurrent.Executors
 
 object SmsDispatcher {
+
+    data class RetryBatchOutcome(
+        val total: Int,
+        val successCount: Int,
+        val skippedCount: Int,
+        val failureCount: Int,
+        val hasRetryableRemaining: Boolean,
+    )
 
     private const val TAG = "SmsDispatcher"
     private const val DEDUP_WINDOW_MILLIS = 30_000L
@@ -51,6 +60,22 @@ object SmsDispatcher {
 
     private val executor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "sms-dispatcher").apply { isDaemon = false }
+    }
+
+    private val forwardListeners = CopyOnWriteArraySet<() -> Unit>()
+
+    fun addForwardListener(listener: () -> Unit) {
+        forwardListeners.add(listener)
+    }
+
+    fun removeForwardListener(listener: () -> Unit) {
+        forwardListeners.remove(listener)
+    }
+
+    private fun notifyForwardListeners() {
+        forwardListeners.forEach { listener ->
+            runCatching { listener() }
+        }
     }
 
     fun isRetryableLogCode(code: String): Boolean = code !in NON_RETRYABLE_LOG_CODES
@@ -99,8 +124,51 @@ object SmsDispatcher {
         }
     }
 
-    fun retryPendingMessages(context: Context, manual: Boolean = false): Int {
+    fun retryStoredMessageById(
+        context: Context,
+        rowId: Long,
+        onComplete: (() -> Unit)? = null,
+    ) {
         val appContext = context.applicationContext
+        executor.execute {
+            val traceId = AgentStateStore.nextDispatchTraceId(appContext)
+            try {
+                val dao = SmsAgentDatabase.get(appContext).smsMessageDao()
+                val entity = dao.getById(rowId) ?: return@execute
+                forwardStoredMessage(
+                    context = appContext,
+                    dao = dao,
+                    entity = entity,
+                    source = SmsSource.MANUAL,
+                    traceId = traceId,
+                    scheduleAutoRetry = true,
+                )
+            } catch (throwable: Throwable) {
+                Log.e(TAG, "按记录重发失败：${formatTraceLabel(traceId)} rowId=$rowId", throwable)
+                EventLogStore.append(
+                    appContext,
+                    "失败",
+                    LogCodes.ERR_DISPATCH,
+                    "重发历史记录 #$rowId 时发生内部异常，未能完成转发",
+                )
+            } finally {
+                onComplete?.invoke()
+            }
+        }
+    }
+
+    fun retryPendingMessages(context: Context, manual: Boolean = false): Int {
+        return retryPendingMessagesDetailed(context, manual = manual).total
+    }
+
+    fun retryPendingMessagesDetailed(context: Context, manual: Boolean = false): RetryBatchOutcome {
+        val appContext = context.applicationContext
+        return executor.submit<RetryBatchOutcome> {
+            retryPendingMessagesSync(appContext, manual = manual)
+        }.get()
+    }
+
+    private fun retryPendingMessagesSync(appContext: Context, manual: Boolean): RetryBatchOutcome {
         val dao = SmsAgentDatabase.get(appContext).smsMessageDao()
         val statuses = listOf(SmsForwardStatus.PENDING, SmsForwardStatus.FAILED)
         val messages = if (manual) {
@@ -118,7 +186,13 @@ object SmsDispatcher {
             ).filter { isRetryableStoredError(it.lastError) }
         }
         if (messages.isEmpty()) {
-            return 0
+            return RetryBatchOutcome(
+                total = 0,
+                successCount = 0,
+                skippedCount = 0,
+                failureCount = 0,
+                hasRetryableRemaining = false,
+            )
         }
 
         var successCount = 0
@@ -138,6 +212,7 @@ object SmsDispatcher {
                 entity = entity,
                 source = SmsSource.RETRY_WORKER,
                 traceId = traceId,
+                scheduleAutoRetry = false,
             )
             when {
                 result.skipped -> skippedCount += 1
@@ -157,7 +232,18 @@ object SmsDispatcher {
             LogCodes.RETRY_DONE,
             summary,
         )
-        return messages.size
+        val hasRetryableRemaining = if (!manual && failureCount > 0) {
+            hasAutoRetryableMessages(appContext)
+        } else {
+            false
+        }
+        return RetryBatchOutcome(
+            total = messages.size,
+            successCount = successCount,
+            skippedCount = skippedCount,
+            failureCount = failureCount,
+            hasRetryableRemaining = hasRetryableRemaining,
+        )
     }
 
     private fun dispatchSync(context: Context, sms: IncomingSms, source: String, traceId: Long) {
@@ -288,6 +374,8 @@ object SmsDispatcher {
             status = SmsForwardStatus.PENDING,
             createdAtMillis = currentTimeMillis,
             updatedAtMillis = currentTimeMillis,
+            simSlot = sms.simSlot,
+            appPackage = sms.appPackage,
         )
         val id = dao.insert(entity)
         val storedMessage = entity.copy(id = id)
@@ -302,7 +390,7 @@ object SmsDispatcher {
         )
     }
 
-    private fun findMatchedMessage(sms: IncomingSms, recentMessages: List<SmsMessageEntity>): SmsMessageEntity? {
+    internal fun findMatchedMessage(sms: IncomingSms, recentMessages: List<SmsMessageEntity>): SmsMessageEntity? {
         if (recentMessages.isEmpty()) return null
 
         return recentMessages.firstOrNull { msg ->
@@ -336,7 +424,7 @@ object SmsDispatcher {
         }
     }
 
-    private fun isSameSender(sender1: String, sender2: String): Boolean {
+    internal fun isSameSender(sender1: String, sender2: String): Boolean {
         if (sender1 == sender2) return true
         val clean1 = sender1.removePrefix("+86").replace("\\D".toRegex(), "")
         val clean2 = sender2.removePrefix("+86").replace("\\D".toRegex(), "")
@@ -355,10 +443,11 @@ object SmsDispatcher {
         source: String,
         traceId: Long,
         originalSms: IncomingSms? = null,
+        scheduleAutoRetry: Boolean = true,
     ): BarkForwardResult {
         val sms = originalSms ?: if (entity.source == SmsSource.NOTIFICATION) {
             IncomingSms.fromNotification(
-                appPackage = "",
+                appPackage = entity.appPackage.orEmpty(),
                 appName = entity.sender,
                 body = entity.body,
                 receivedAtMillis = entity.receivedAtMillis,
@@ -369,6 +458,7 @@ object SmsDispatcher {
                 body = entity.body,
                 receivedAtMillis = entity.receivedAtMillis,
                 systemSmsId = entity.systemSmsId,
+                simSlot = entity.simSlot,
             )
         }
         val tagLabel = if (sms.isNotification) "通知" else "短信"
@@ -482,6 +572,7 @@ object SmsDispatcher {
         }
 
         if (
+            scheduleAutoRetry &&
             !result.successful &&
             !result.skipped &&
             isRetryableLogCode(result.logCode) &&
@@ -489,9 +580,13 @@ object SmsDispatcher {
             (now - entity.receivedAtMillis) < MAX_AUTO_RETRY_AGE_MILLIS &&
             AgentStateStore.isForwardingConfigured(context)
         ) {
-            SmsRetryWorker.enqueueOnConnected(context)
+            SmsRetryWorker.enqueueOnConnected(
+                context,
+                initialDelaySeconds = SmsRetryWorker.INITIAL_RETRY_DELAY_SECONDS,
+            )
         }
 
+        notifyForwardListeners()
         return result
     }
 

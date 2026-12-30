@@ -23,9 +23,16 @@ class SmsRetryWorker(
 
     override fun doWork(): Result {
         return try {
-            val total = SmsDispatcher.retryPendingMessages(applicationContext, manual = false)
-            Log.i(TAG, "Retry worker finished: total=$total")
-            Result.success()
+            val outcome = SmsDispatcher.retryPendingMessagesDetailed(applicationContext, manual = false)
+            Log.i(
+                TAG,
+                "Retry worker finished: total=${outcome.total}, ok=${outcome.successCount}, skipped=${outcome.skippedCount}, failed=${outcome.failureCount}, remaining=${outcome.hasRetryableRemaining}",
+            )
+            if (outcome.failureCount > 0 && outcome.hasRetryableRemaining && runAttemptCount < MAX_RETRY_ATTEMPTS) {
+                Result.retry()
+            } else {
+                Result.success()
+            }
         } catch (throwable: Throwable) {
             Log.e(TAG, "Retry worker failed", throwable)
             EventLogStore.append(
@@ -47,6 +54,7 @@ class SmsRetryWorker(
         private const val UNIQUE_WORK_NAME = "sms_retry_when_network_connected"
         private const val MAX_RETRY_ATTEMPTS = 4
         private const val INITIAL_BACKOFF_SECONDS = 30L
+        const val INITIAL_RETRY_DELAY_SECONDS = 30L
 
         /**
          * 仅在存在可自动重试的待发送/失败记录且已配置转发时预约联网补发，避免空跑和无限重试。
@@ -56,27 +64,32 @@ class SmsRetryWorker(
             val appContext = context.applicationContext
             if (!AgentStateStore.isForwardingConfigured(appContext)) return
             if (SmsDispatcher.hasAutoRetryableMessages(appContext)) {
-                enqueueOnConnected(appContext)
+                enqueueOnConnected(appContext, initialDelaySeconds = 0L)
             }
         }
 
-        fun enqueueOnConnected(context: Context) {
+        fun enqueueOnConnected(
+            context: Context,
+            initialDelaySeconds: Long = INITIAL_RETRY_DELAY_SECONDS,
+        ) {
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)
                 .build()
-            val request = OneTimeWorkRequest.Builder(SmsRetryWorker::class.java)
+            val builder = OneTimeWorkRequest.Builder(SmsRetryWorker::class.java)
                 .setConstraints(constraints)
                 .setBackoffCriteria(
                     BackoffPolicy.EXPONENTIAL,
                     INITIAL_BACKOFF_SECONDS,
                     TimeUnit.SECONDS,
                 )
-                .build()
+            if (initialDelaySeconds > 0L) {
+                builder.setInitialDelay(initialDelaySeconds, TimeUnit.SECONDS)
+            }
 
             WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
                 UNIQUE_WORK_NAME,
                 ExistingWorkPolicy.KEEP,
-                request,
+                builder.build(),
             )
             EventLogStore.append(
                 context,

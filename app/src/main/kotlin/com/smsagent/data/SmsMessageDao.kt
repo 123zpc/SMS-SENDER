@@ -58,8 +58,23 @@ interface SmsMessageDao {
     @Query("UPDATE sms_messages SET systemSmsId = :systemSmsId, updatedAtMillis = :updatedAtMillis WHERE id = :id")
     fun updateSystemSmsId(id: Long, systemSmsId: Long, updatedAtMillis: Long)
 
-    @Query("SELECT * FROM sms_messages ORDER BY updatedAtMillis ASC")
-    fun getAllMessages(): List<SmsMessageEntity>
+    @Query("SELECT * FROM sms_messages WHERE id = :id LIMIT 1")
+    fun getById(id: Long): SmsMessageEntity?
+
+    @Query("SELECT * FROM sms_messages WHERE systemSmsId IN (:systemSmsIds)")
+    fun getBySystemSmsIds(systemSmsIds: List<Long>): List<SmsMessageEntity>
+
+    @Query("SELECT * FROM sms_messages WHERE messageHash IN (:hashes)")
+    fun getByMessageHashes(hashes: List<Int>): List<SmsMessageEntity>
+
+    @Query("SELECT * FROM sms_messages WHERE source = :source ORDER BY receivedAtMillis DESC LIMIT :limit")
+    fun getBySource(source: String, limit: Int): List<SmsMessageEntity>
+
+    @Query("DELETE FROM sms_messages WHERE source = :source AND updatedAtMillis < :olderThanMillis")
+    fun deleteOldBySource(source: String, olderThanMillis: Long): Int
+
+    @Query("DELETE FROM sms_messages WHERE status IN (:statuses) AND updatedAtMillis < :olderThanMillis AND systemSmsId IS NULL")
+    fun deleteOldUnlinkedByStatuses(statuses: List<String>, olderThanMillis: Long): Int
 
     @Query(
         """

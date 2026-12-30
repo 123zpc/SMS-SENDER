@@ -8,6 +8,7 @@ import android.widget.CheckBox
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.smsagent.data.SmsForwardStatus
+import com.smsagent.sms.SimSlotHelper
 import com.smsagent.ui.AuroraBadges
 import com.smsagent.ui.Haptics
 import com.smsagent.ui.MotionUtils
@@ -28,6 +29,10 @@ data class SmsHistoryItem(
     /** 最近一条转发记录的失败或忽略原因。 */
     var forwardError: String? = null,
     var isDetailExpanded: Boolean = false,
+    val simSlot: Int? = null,
+    val isNotification: Boolean = false,
+    val appPackage: String? = null,
+    val dbRowId: Long? = null,
 )
 
 class SmsHistoryAdapter(
@@ -44,6 +49,7 @@ class SmsHistoryAdapter(
         val unreadDot: View = view.findViewById(R.id.unreadDot)
         val tagRow: View = view.findViewById(R.id.smsTagRow)
         val forwardBadge: TextView = view.findViewById(R.id.smsForwardBadge)
+        val metaBadge: TextView = view.findViewById(R.id.smsMetaBadge)
         val detailText: TextView = view.findViewById(R.id.smsDetailText)
     }
 
@@ -63,7 +69,7 @@ class SmsHistoryAdapter(
         MotionUtils.resetPressScale(holder.rowRoot)
         MotionUtils.resetPressScale(holder.forwardBadge)
 
-        holder.senderText.text = item.sender.ifBlank { "未知号码" }
+        holder.senderText.text = item.sender.ifBlank { if (item.isNotification) "未知应用" else "未知号码" }
         holder.timeText.text = TimeFormatter.format(item.timestamp)
         holder.bodyText.text = item.body
         holder.checkbox.isChecked = item.isSelected
@@ -80,11 +86,32 @@ class SmsHistoryAdapter(
             else ->
                 AuroraBadges.apply(holder.forwardBadge, "未转发", AuroraBadges.Tone.NEUTRAL)
         }
+
+        when {
+            item.isNotification -> {
+                holder.metaBadge.visibility = View.VISIBLE
+                AuroraBadges.apply(holder.metaBadge, "应用通知", AuroraBadges.Tone.NEUTRAL)
+            }
+            item.simSlot != null && item.simSlot > 0 -> {
+                holder.metaBadge.visibility = View.VISIBLE
+                AuroraBadges.apply(
+                    holder.metaBadge,
+                    SimSlotHelper.formatLabel(item.simSlot),
+                    AuroraBadges.Tone.NEUTRAL,
+                )
+            }
+            else -> {
+                holder.metaBadge.visibility = View.GONE
+            }
+        }
+
         holder.detailText.text = when (item.forwardStatus) {
             SmsForwardStatus.FAILED ->
                 item.forwardError?.trim().orEmpty().ifBlank { "转发失败，未记录具体原因" }
             SmsForwardStatus.SKIPPED ->
-                item.forwardError?.trim().orEmpty().ifBlank { "已忽略转发，不计入未转发数量" }
+                item.forwardError?.trim().orEmpty().ifBlank {
+                    if (item.isNotification) "已被脚本忽略转发" else "已忽略转发，不计入未转发数量"
+                }
             SmsForwardStatus.SENT -> "转发成功"
             else -> "尚未转发，可勾选后转发或忽略"
         }
@@ -116,7 +143,7 @@ class SmsHistoryAdapter(
         holder.checkbox.setOnClickListener { toggleSelection() }
         holder.rowRoot.setOnClickListener { toggleSelection() }
 
-        // 长按看全文：卡片只显示前 3 行，长按弹出窗口显示完整短信内容。
+        // 长按看全文：卡片只显示前 3 行，长按弹出窗口显示完整内容。
         holder.rowRoot.setOnLongClickListener {
             Haptics.confirm(context)
             showFullSmsDialog(context, item)
@@ -125,10 +152,20 @@ class SmsHistoryAdapter(
     }
 
     private fun showFullSmsDialog(context: Context, item: SmsHistoryItem) {
+        val baseTime = TimeFormatter.format(item.timestamp)
+        val subtitle = when {
+            item.isNotification -> {
+                val pkg = item.appPackage?.trim().orEmpty()
+                if (pkg.isNotEmpty()) "$baseTime · 应用通知 ($pkg)" else "$baseTime · 应用通知"
+            }
+            item.simSlot != null && item.simSlot > 0 ->
+                "$baseTime · ${SimSlotHelper.formatLabel(item.simSlot)}"
+            else -> baseTime
+        }
         SelectableTextDialog.show(
             context,
-            title = item.sender.ifBlank { "未知号码" },
-            subtitle = TimeFormatter.format(item.timestamp),
+            title = item.sender.ifBlank { if (item.isNotification) "未知应用" else "未知号码" },
+            subtitle = subtitle,
             body = item.body,
         )
     }

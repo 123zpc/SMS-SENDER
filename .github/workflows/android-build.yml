@@ -46,6 +46,11 @@ jobs:
             exit 1
           fi
 
+      - name: Run unit tests
+        run: |
+          chmod +x ./gradlew
+          ./gradlew testDebugUnitTest
+
       - name: Assemble APK
         env:
           APP_VERSION: ${{ github.ref_name }}

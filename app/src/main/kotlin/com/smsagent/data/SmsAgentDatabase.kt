@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [SmsMessageEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class SmsAgentDatabase : RoomDatabase() {
@@ -32,6 +32,14 @@ abstract class SmsAgentDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE sms_messages ADD COLUMN simSlot INTEGER DEFAULT NULL")
+                db.execSQL("ALTER TABLE sms_messages ADD COLUMN appPackage TEXT DEFAULT NULL")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_sms_messages_source_receivedAtMillis` ON `sms_messages` (`source`, `receivedAtMillis`)")
+            }
+        }
+
         fun get(context: Context): SmsAgentDatabase {
             return instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
@@ -39,7 +47,7 @@ abstract class SmsAgentDatabase : RoomDatabase() {
                     SmsAgentDatabase::class.java,
                     "sms_agent.db",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .fallbackToDestructiveMigration()
                     .build()
                     .also { instance = it }

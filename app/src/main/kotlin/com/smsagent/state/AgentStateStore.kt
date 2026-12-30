@@ -18,17 +18,21 @@ object AgentStateStore {
     private const val KEY_LAST_OBSERVED_SMS_ID = "last_observed_sms_id"
     private const val KEY_IGNORED_SMS_IDS = "ignored_sms_ids"
     private const val KEY_DISPATCH_TRACE_COUNTER = "dispatch_trace_counter"
+    private const val KEY_LAST_DB_PRUNE_TIME = "last_db_prune_at"
     private const val KEY_NOTIFICATION_FORWARD_ENABLED = "notification_forward_enabled"
     private const val KEY_NOTIFICATION_ALLOWED_PACKAGES = "notification_allowed_packages"
     private const val DEFAULT_SCRIPT_TEST_SENDER = "10086"
     private const val DEFAULT_SCRIPT_TEST_BODY =
         "【示例通知】尊敬的用户，您尾号 8848 的账户收到一笔入账 128.50 元，流水号 642918。"
 
-    fun saveRemoteApiTemplate(context: Context, template: String): Boolean {
-        return prefs(context)
+    private val stateLock = Any()
+    private var cachedTraceCounter: Long? = null
+
+    fun saveRemoteApiTemplate(context: Context, template: String) {
+        prefs(context)
             .edit()
             .putString(KEY_REMOTE_API_TEMPLATE, template)
-            .commit()
+            .apply()
     }
 
     fun getRemoteApiTemplate(context: Context): String {
@@ -36,11 +40,12 @@ object AgentStateStore {
             ?: getBarkApiUrl(context)
     }
 
-    fun saveBarkApiUrl(context: Context, url: String): Boolean {
-        return saveRemoteApiTemplate(context, url) && prefs(context)
+    fun saveBarkApiUrl(context: Context, url: String) {
+        prefs(context)
             .edit()
+            .putString(KEY_REMOTE_API_TEMPLATE, url)
             .putString(KEY_BARK_API_URL, url)
-            .commit()
+            .apply()
     }
 
     fun getBarkApiUrl(context: Context): String {
@@ -51,22 +56,22 @@ object AgentStateStore {
         return prefs(context).getBoolean(KEY_CUSTOM_SCRIPT_ENABLED, false)
     }
 
-    fun setCustomScriptEnabled(context: Context, enabled: Boolean): Boolean {
-        return prefs(context)
+    fun setCustomScriptEnabled(context: Context, enabled: Boolean) {
+        prefs(context)
             .edit()
             .putBoolean(KEY_CUSTOM_SCRIPT_ENABLED, enabled)
-            .commit()
+            .apply()
     }
 
     fun getCustomScript(context: Context): String {
         return prefs(context).getString(KEY_CUSTOM_SCRIPT_CODE, "").orEmpty()
     }
 
-    fun saveCustomScript(context: Context, script: String): Boolean {
-        return prefs(context)
+    fun saveCustomScript(context: Context, script: String) {
+        prefs(context)
             .edit()
             .putString(KEY_CUSTOM_SCRIPT_CODE, script)
-            .commit()
+            .apply()
     }
 
     fun getScriptTestSender(context: Context): String {
@@ -75,11 +80,11 @@ object AgentStateStore {
             ?: DEFAULT_SCRIPT_TEST_SENDER
     }
 
-    fun saveScriptTestSender(context: Context, sender: String): Boolean {
-        return prefs(context)
+    fun saveScriptTestSender(context: Context, sender: String) {
+        prefs(context)
             .edit()
             .putString(KEY_SCRIPT_TEST_SENDER, sender)
-            .commit()
+            .apply()
     }
 
     fun getScriptTestBody(context: Context): String {
@@ -88,11 +93,11 @@ object AgentStateStore {
             ?: DEFAULT_SCRIPT_TEST_BODY
     }
 
-    fun saveScriptTestBody(context: Context, body: String): Boolean {
-        return prefs(context)
+    fun saveScriptTestBody(context: Context, body: String) {
+        prefs(context)
             .edit()
             .putString(KEY_SCRIPT_TEST_BODY, body)
-            .commit()
+            .apply()
     }
 
     fun isValidHttpUrl(value: String): Boolean {
@@ -111,41 +116,54 @@ object AgentStateStore {
         }
     }
 
-    fun saveLastTriggerTime(context: Context, timeMillis: Long): Boolean {
-        return prefs(context)
+    fun saveLastTriggerTime(context: Context, timeMillis: Long) {
+        prefs(context)
             .edit()
             .putLong(KEY_LAST_TRIGGER_TIME, timeMillis)
-            .commit()
+            .apply()
     }
 
     fun getLastTriggerTime(context: Context): Long {
         return prefs(context).getLong(KEY_LAST_TRIGGER_TIME, 0L)
     }
 
-    fun saveLastForwardResult(context: Context, result: String): Boolean {
-        return prefs(context)
+    fun saveLastForwardResult(context: Context, result: String) {
+        prefs(context)
             .edit()
             .putString(KEY_LAST_FORWARD_RESULT, result)
-            .commit()
+            .apply()
     }
 
     fun getLastForwardResult(context: Context): String {
         return prefs(context).getString(KEY_LAST_FORWARD_RESULT, "").orEmpty()
     }
 
-    fun saveLastObservedSmsId(context: Context, smsId: Long): Boolean {
-        return prefs(context)
+    fun saveLastObservedSmsId(context: Context, smsId: Long) {
+        prefs(context)
             .edit()
             .putLong(KEY_LAST_OBSERVED_SMS_ID, smsId)
-            .commit()
+            .apply()
     }
 
     fun getLastObservedSmsId(context: Context): Long {
         return prefs(context).getLong(KEY_LAST_OBSERVED_SMS_ID, 0L)
     }
 
+    fun getLastDbPruneTime(context: Context): Long {
+        return prefs(context).getLong(KEY_LAST_DB_PRUNE_TIME, 0L)
+    }
+
+    fun saveLastDbPruneTime(context: Context, timeMillis: Long) {
+        prefs(context)
+            .edit()
+            .putLong(KEY_LAST_DB_PRUNE_TIME, timeMillis)
+            .apply()
+    }
+
     fun getIgnoredSmsIds(context: Context): Set<Long> {
-        val raw = prefs(context).getStringSet(KEY_IGNORED_SMS_IDS, emptySet()).orEmpty()
+        val raw = synchronized(stateLock) {
+            prefs(context).getStringSet(KEY_IGNORED_SMS_IDS, emptySet()).orEmpty().toList()
+        }
         return raw.mapNotNull { it.toLongOrNull() }.toSet()
     }
 
@@ -153,33 +171,41 @@ object AgentStateStore {
         return systemSmsId in getIgnoredSmsIds(context)
     }
 
-    fun addIgnoredSmsIds(context: Context, ids: Collection<Long>): Boolean {
-        if (ids.isEmpty()) return true
-        val prefs = prefs(context)
-        val updated = HashSet(prefs.getStringSet(KEY_IGNORED_SMS_IDS, emptySet()).orEmpty())
-        ids.forEach { updated.add(it.toString()) }
-        return prefs.edit()
-            .putStringSet(KEY_IGNORED_SMS_IDS, updated)
-            .commit()
+    fun addIgnoredSmsIds(context: Context, ids: Collection<Long>) {
+        if (ids.isEmpty()) return
+        synchronized(stateLock) {
+            val sp = prefs(context)
+            val updated = HashSet(sp.getStringSet(KEY_IGNORED_SMS_IDS, emptySet()).orEmpty())
+            ids.forEach { updated.add(it.toString()) }
+            sp.edit()
+                .putStringSet(KEY_IGNORED_SMS_IDS, updated)
+                .apply()
+        }
     }
 
-    fun removeIgnoredSmsIds(context: Context, ids: Collection<Long>): Boolean {
-        if (ids.isEmpty()) return true
-        val prefs = prefs(context)
-        val updated = HashSet(prefs.getStringSet(KEY_IGNORED_SMS_IDS, emptySet()).orEmpty())
-        ids.forEach { updated.remove(it.toString()) }
-        return prefs.edit()
-            .putStringSet(KEY_IGNORED_SMS_IDS, updated)
-            .commit()
+    fun removeIgnoredSmsIds(context: Context, ids: Collection<Long>) {
+        if (ids.isEmpty()) return
+        synchronized(stateLock) {
+            val sp = prefs(context)
+            val updated = HashSet(sp.getStringSet(KEY_IGNORED_SMS_IDS, emptySet()).orEmpty())
+            ids.forEach { updated.remove(it.toString()) }
+            sp.edit()
+                .putStringSet(KEY_IGNORED_SMS_IDS, updated)
+                .apply()
+        }
     }
 
     fun nextDispatchTraceId(context: Context): Long {
-        val prefs = prefs(context)
-        val nextValue = prefs.getLong(KEY_DISPATCH_TRACE_COUNTER, 0L) + 1L
-        prefs.edit()
-            .putLong(KEY_DISPATCH_TRACE_COUNTER, nextValue)
-            .commit()
-        return nextValue
+        return synchronized(stateLock) {
+            val sp = prefs(context)
+            val current = cachedTraceCounter ?: sp.getLong(KEY_DISPATCH_TRACE_COUNTER, 0L)
+            val nextValue = current + 1L
+            cachedTraceCounter = nextValue
+            sp.edit()
+                .putLong(KEY_DISPATCH_TRACE_COUNTER, nextValue)
+                .apply()
+            nextValue
+        }
     }
 
     fun isNotificationForwardEnabled(context: Context): Boolean {

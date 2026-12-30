@@ -1,16 +1,15 @@
 package com.smsagent.script
 
-import android.net.Uri
-import android.os.SystemClock
-import android.util.Base64
 import com.smsagent.network.HttpClientProvider
 import com.smsagent.network.RemoteApiTemplateRenderer
 import com.smsagent.sms.IncomingSms
 import com.smsagent.state.ErrorTranslator
 import com.smsagent.state.LogCodes
 import com.smsagent.util.TimeFormatter
+import com.smsagent.util.UrlEncoding
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
+import java.util.Base64
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import javax.crypto.Mac
@@ -67,14 +66,14 @@ object CustomScriptEngine {
 
     private class SandboxedContext(factory: ContextFactory) : RhinoContext(factory) {
         private var jsCpuUsedMillis: Long = 0L
-        private var jsClockStartedAt: Long = SystemClock.elapsedRealtime()
+        private var jsClockStartedAt: Long = nowMillis()
         private var jsClockPaused: Boolean = false
         var totalInstructions: Long = 0L
         var lastApiErrorCode: String? = null
 
         fun resetLimits() {
             jsCpuUsedMillis = 0L
-            jsClockStartedAt = SystemClock.elapsedRealtime()
+            jsClockStartedAt = nowMillis()
             jsClockPaused = false
             totalInstructions = 0L
             lastApiErrorCode = null
@@ -82,14 +81,14 @@ object CustomScriptEngine {
 
         fun pauseCpuClock() {
             if (!jsClockPaused) {
-                jsCpuUsedMillis += (SystemClock.elapsedRealtime() - jsClockStartedAt).coerceAtLeast(0L)
+                jsCpuUsedMillis += (nowMillis() - jsClockStartedAt).coerceAtLeast(0L)
                 jsClockPaused = true
             }
         }
 
         fun resumeCpuClock() {
             if (jsClockPaused) {
-                jsClockStartedAt = SystemClock.elapsedRealtime()
+                jsClockStartedAt = nowMillis()
                 jsClockPaused = false
             }
         }
@@ -98,7 +97,7 @@ object CustomScriptEngine {
             return if (jsClockPaused) {
                 jsCpuUsedMillis
             } else {
-                jsCpuUsedMillis + (SystemClock.elapsedRealtime() - jsClockStartedAt).coerceAtLeast(0L)
+                jsCpuUsedMillis + (nowMillis() - jsClockStartedAt).coerceAtLeast(0L)
             }
         }
     }
@@ -129,7 +128,7 @@ object CustomScriptEngine {
         configuredApiUrl: String,
         dryRun: Boolean = false,
     ): ScriptExecutionResult {
-        val startedAtNanos = SystemClock.elapsedRealtimeNanos()
+        val startedAtNanos = System.nanoTime()
         val trimmedScript = script.trim()
         if (trimmedScript.isEmpty()) {
             return ScriptExecutionResult(
@@ -467,10 +466,10 @@ object CustomScriptEngine {
     private fun buildUtilsObject(cx: RhinoContext, scope: Scriptable): Scriptable {
         return cx.newObject(scope).apply {
             ScriptableObject.putProperty(this, "urlEncode", jsFunc1 { raw ->
-                Uri.encode(raw)
+                UrlEncoding.encode(raw)
             })
             ScriptableObject.putProperty(this, "base64Encode", jsFunc1 { raw ->
-                Base64.encodeToString(raw.toByteArray(StandardCharsets.UTF_8), Base64.NO_WRAP)
+                Base64.getEncoder().encodeToString(raw.toByteArray(StandardCharsets.UTF_8))
             })
             ScriptableObject.putProperty(this, "base64Decode", object : BaseFunction() {
                 override fun call(
@@ -483,7 +482,8 @@ object CustomScriptEngine {
                         ?.let { RhinoContext.toString(it) }
                         .orEmpty()
                     return try {
-                        String(Base64.decode(raw, Base64.DEFAULT), StandardCharsets.UTF_8)
+                        val cleaned = raw.replace(Regex("\\s+"), "")
+                        String(Base64.getDecoder().decode(cleaned), StandardCharsets.UTF_8)
                     } catch (e: IllegalArgumentException) {
                         throwApiError(
                             callCx as SandboxedContext,
@@ -495,7 +495,7 @@ object CustomScriptEngine {
             })
             ScriptableObject.putProperty(this, "hmacSha256Base64", jsFunc2 { secret, message ->
                 val mac = computeHmacSha256(secret, message)
-                Base64.encodeToString(mac, Base64.NO_WRAP)
+                Base64.getEncoder().encodeToString(mac)
             })
             ScriptableObject.putProperty(this, "hmacSha256Hex", jsFunc2 { secret, message ->
                 bytesToHex(computeHmacSha256(secret, message))
@@ -802,7 +802,7 @@ object CustomScriptEngine {
                 .build()
         }
 
-        val reqStartedAt = SystemClock.elapsedRealtimeNanos()
+        val reqStartedAt = System.nanoTime()
         cx.pauseCpuClock()
         return try {
             callClient.newCall(requestBuilder.build()).execute().use { response ->
@@ -1281,7 +1281,11 @@ object CustomScriptEngine {
         return String(chars)
     }
 
+    private fun nowMillis(): Long {
+        return TimeUnit.NANOSECONDS.toMillis(System.nanoTime())
+    }
+
     private fun elapsedMillis(startedAtNanos: Long): Long {
-        return TimeUnit.NANOSECONDS.toMillis(SystemClock.elapsedRealtimeNanos() - startedAtNanos)
+        return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAtNanos)
     }
 }

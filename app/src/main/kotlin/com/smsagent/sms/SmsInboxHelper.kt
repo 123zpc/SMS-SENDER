@@ -26,7 +26,7 @@ object SmsInboxHelper {
         thread(name = "sms-pointer-sync") {
             runCatching {
                 val uri = Uri.parse("content://sms/inbox")
-                appContext.contentResolver.query(uri, arrayOf("_id"), null, null, "date DESC")
+                appContext.contentResolver.query(uri, arrayOf("_id"), null, null, "_id DESC")
                     ?.use { cursor ->
                         if (cursor.moveToFirst()) {
                             val latestId = cursor.getLong(cursor.getColumnIndexOrThrow("_id"))

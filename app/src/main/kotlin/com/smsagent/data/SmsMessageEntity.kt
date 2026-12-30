@@ -10,6 +10,7 @@ import androidx.room.PrimaryKey
         Index(value = ["messageHash", "receivedAtMillis"]),
         Index(value = ["status"]),
         Index(value = ["systemSmsId"]),
+        Index(value = ["source", "receivedAtMillis"]),
     ],
 )
 data class SmsMessageEntity(
@@ -26,4 +27,6 @@ data class SmsMessageEntity(
     val attemptCount: Int = 0,
     val createdAtMillis: Long,
     val updatedAtMillis: Long,
+    val simSlot: Int? = null,
+    val appPackage: String? = null,
 )
