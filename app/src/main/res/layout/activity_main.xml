@@ -217,7 +217,7 @@
                         android:id="@+id/heroStatsCard"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="3"
+                        android:layout_weight="1"
                         android:background="@drawable/glass_hero_card_bg"
                         android:orientation="vertical"
                         android:paddingHorizontal="16dp"
@@ -420,9 +420,7 @@
 
                     <Space
                         android:layout_width="match_parent"
-                        android:layout_height="8dp"
-                        android:layout_weight="0.35"
-                        android:minHeight="8dp" />
+                        android:layout_height="12dp" />
 
                     <!-- Forwarding Config Card -->
                     <LinearLayout
@@ -551,9 +549,9 @@
                             <LinearLayout
                                 android:id="@+id/customScriptPanel"
                                 android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
+                                android:layout_height="match_parent"
                                 android:orientation="vertical"
-                                android:visibility="gone">
+                                android:visibility="invisible">
 
                                 <LinearLayout
                                     android:layout_width="match_parent"
@@ -596,11 +594,13 @@
                                 <LinearLayout
                                     android:id="@+id/scriptPreviewCard"
                                     android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
+                                    android:layout_height="0dp"
+                                    android:layout_weight="1"
                                     android:background="@drawable/aurora_input_well_bg"
                                     android:clickable="true"
                                     android:focusable="true"
                                     android:foreground="@drawable/rounded_ripple"
+                                    android:gravity="center_vertical"
                                     android:orientation="vertical"
                                     android:paddingHorizontal="12dp"
                                     android:paddingVertical="8dp">
@@ -651,9 +651,7 @@
 
                     <Space
                         android:layout_width="match_parent"
-                        android:layout_height="8dp"
-                        android:layout_weight="0.35"
-                        android:minHeight="8dp" />
+                        android:layout_height="12dp" />
 
                     <!-- Maintenance -->
                     <TextView

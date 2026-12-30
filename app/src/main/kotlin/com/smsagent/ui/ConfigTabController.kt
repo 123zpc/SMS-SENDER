@@ -56,8 +56,8 @@ class ConfigTabController(
     private lateinit var retryFailedButton: TextView
     private lateinit var forwardConfigInfoBtn: ImageButton
     private lateinit var forwardModeSegmented: AuroraSegmentedControl
-    private lateinit var webhookTemplatePanel: View
-    private lateinit var customScriptPanel: View
+    private lateinit var webhookTemplatePanel: ViewGroup
+    private lateinit var customScriptPanel: ViewGroup
     private lateinit var scriptEngineInfoBtn: ImageButton
     private lateinit var scriptStatusBadge: TextView
     private lateinit var scriptPreviewCard: View
@@ -336,8 +336,26 @@ class ConfigTabController(
 
     private fun refreshForwardModeUi() {
         val useScript = AgentStateStore.isCustomScriptEnabled(activity)
-        webhookTemplatePanel.visibility = if (useScript) View.GONE else View.VISIBLE
-        customScriptPanel.visibility = if (useScript) View.VISIBLE else View.GONE
+        webhookTemplatePanel.animate().cancel()
+        customScriptPanel.animate().cancel()
+        webhookTemplatePanel.visibility = if (useScript) View.INVISIBLE else View.VISIBLE
+        customScriptPanel.visibility = if (useScript) View.VISIBLE else View.INVISIBLE
+        webhookTemplatePanel.alpha = if (useScript) 0f else 1f
+        customScriptPanel.alpha = if (useScript) 1f else 0f
+        webhookTemplatePanel.descendantFocusability = if (useScript) {
+            ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        } else {
+            ViewGroup.FOCUS_AFTER_DESCENDANTS
+        }
+        customScriptPanel.descendantFocusability = if (useScript) {
+            ViewGroup.FOCUS_AFTER_DESCENDANTS
+        } else {
+            ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        }
+        if (useScript) {
+            if (barkApiInput.hasFocus()) barkApiInput.clearFocus()
+            barkApiInputLayout.error = null
+        }
         forwardModeSegmented.setSelectedIndex(if (useScript) 1 else 0, notify = false)
         forwardPrimaryActionButton.setText(
             if (useScript) R.string.action_edit_script else R.string.save_remote_api,
