@@ -66,7 +66,7 @@ object AppNotificationPickerDialog {
                 holder.icon.setImageDrawable(item.icon)
                 holder.check.isChecked = item.packageName in selected
                 holder.root.setOnClickListener {
-                    Haptics.tick(activity)
+                    Haptics.detent(activity)
                     if (!selected.add(item.packageName)) {
                         selected.remove(item.packageName)
                     }

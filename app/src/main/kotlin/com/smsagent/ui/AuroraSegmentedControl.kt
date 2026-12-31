@@ -84,7 +84,7 @@ class AuroraSegmentedControl @JvmOverloads constructor(
                 foreground = ContextCompat.getDrawable(context, R.drawable.rounded_ripple_small)
                 setOnClickListener {
                     if (this@AuroraSegmentedControl.selectedIndex == index) return@setOnClickListener
-                    Haptics.tick(context)
+                    Haptics.detent(context)
                     setSelectedIndex(index, notify = true)
                 }
             }

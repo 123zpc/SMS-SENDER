@@ -198,7 +198,7 @@ class AboutTabController(
 
         autoCheckUpdateSwitch.isChecked = UpdatePreferences.isAutoCheckEnabled(activity)
         autoCheckUpdateSwitch.setOnCheckedChangeListener { _, isChecked ->
-            Haptics.tick(activity)
+            Haptics.toggle(activity, isChecked)
             UpdatePreferences.setAutoCheckEnabled(activity, isChecked)
         }
         autoCheckUpdateRow.setOnClickListener { autoCheckUpdateSwitch.toggle() }
@@ -206,7 +206,7 @@ class AboutTabController(
         hapticsSwitch.isChecked = Haptics.isEnabled(activity)
         hapticsSwitch.setOnCheckedChangeListener { _, isChecked ->
             Haptics.setEnabled(activity, isChecked)
-            if (isChecked) Haptics.tick(activity)
+            if (isChecked) Haptics.toggle(activity, true)
         }
         hapticsRow.setOnClickListener { hapticsSwitch.toggle() }
 
@@ -282,8 +282,8 @@ class AboutTabController(
         notificationForwardSwitch.isChecked = AgentStateStore.isNotificationForwardEnabled(activity)
         notificationForwardSwitch.setOnCheckedChangeListener { _, isChecked ->
             if (suppressNotifSwitchCallback) return@setOnCheckedChangeListener
-            Haptics.tick(activity)
             if (isChecked && !AppNotificationListenerService.isNotificationAccessGranted(activity)) {
+                Haptics.error(activity)
                 suppressNotifSwitchCallback = true
                 notificationForwardSwitch.isChecked = false
                 suppressNotifSwitchCallback = false
@@ -301,6 +301,7 @@ class AboutTabController(
                 AuroraDialogs.style(dialog, activity)
                 return@setOnCheckedChangeListener
             }
+            Haptics.toggle(activity, isChecked)
             AgentStateStore.setNotificationForwardEnabled(activity, isChecked)
             if (isChecked && AgentStateStore.getNotificationAllowedPackages(activity).isEmpty()) {
                 Toast.makeText(activity, "请继续在「监听应用范围」中勾选要转发的应用", Toast.LENGTH_SHORT).show()

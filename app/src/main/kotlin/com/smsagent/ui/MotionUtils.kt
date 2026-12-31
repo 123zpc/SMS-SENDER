@@ -23,14 +23,23 @@ object MotionUtils {
      * Skips disabled or non-clickable views so they can never get stuck scaled down
      * when Android drops ACTION_UP/ACTION_CANCEL.
      */
-    fun attachPressSpring(view: View, pressedScale: Float = 0.975f) {
+    fun attachPressSpring(
+        view: View,
+        pressedScale: Float = 0.975f,
+        hapticPress: Boolean = false,
+    ) {
         view.setOnTouchListener { v, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                if (!v.isEnabled || (!v.isClickable && !v.isLongClickable)) {
+                    return@setOnTouchListener false
+                }
+                if (hapticPress) {
+                    Haptics.press(v.context)
+                }
+            }
             if (!isAnimationEnabled()) return@setOnTouchListener false
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    if (!v.isEnabled || (!v.isClickable && !v.isLongClickable)) {
-                        return@setOnTouchListener false
-                    }
                     v.animate().cancel()
                     v.animate()
                         .scaleX(pressedScale)

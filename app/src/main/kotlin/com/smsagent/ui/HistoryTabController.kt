@@ -139,7 +139,7 @@ class HistoryTabController(
 
         selectAllTextButton.setOnClickListener {
             if (visibleItems.isEmpty()) return@setOnClickListener
-            Haptics.tick(activity)
+            Haptics.detent(activity)
             historyAdapter.selectAll(!isAllSelected)
         }
         refreshHistoryButton.setOnClickListener {
@@ -158,9 +158,9 @@ class HistoryTabController(
         MotionUtils.attachPressSpring(selectAllTextButton, pressedScale = 0.94f)
         MotionUtils.attachPressSpring(refreshHistoryButton, pressedScale = 0.92f)
         MotionUtils.attachPressSpring(smsSearchClearBtn, pressedScale = 0.94f)
-        MotionUtils.attachPressSpring(requestSmsPermissionButton, pressedScale = 0.96f)
-        MotionUtils.attachPressSpring(ignoreSelectedButton, pressedScale = 0.975f)
-        MotionUtils.attachPressSpring(forwardSelectedButton, pressedScale = 0.975f)
+        MotionUtils.attachPressSpring(requestSmsPermissionButton, pressedScale = 0.96f, hapticPress = true)
+        MotionUtils.attachPressSpring(ignoreSelectedButton, pressedScale = 0.975f, hapticPress = true)
+        MotionUtils.attachPressSpring(forwardSelectedButton, pressedScale = 0.975f, hapticPress = true)
     }
 
     fun updateKeyboardPadding(keyboardVisible: Boolean) {

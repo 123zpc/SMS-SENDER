@@ -145,7 +145,7 @@ class ScriptEditorActivity : AppCompatActivity() {
                 .setTitle("清空脚本内容")
                 .setMessage("确定清空当前编辑框里的全部脚本代码吗？")
                 .setPositiveButton("清空") { _, _ ->
-                    Haptics.confirm(this)
+                    Haptics.destructive(this)
                     codeInput.setText("")
                 }
                 .setNegativeButton("取消") { _, _ ->
@@ -160,10 +160,10 @@ class ScriptEditorActivity : AppCompatActivity() {
 
         MotionUtils.attachPressSpring(presetButton, pressedScale = 0.94f)
         MotionUtils.attachPressSpring(docButton, pressedScale = 0.94f)
-        MotionUtils.attachPressSpring(saveButton, pressedScale = 0.94f)
+        MotionUtils.attachPressSpring(saveButton, pressedScale = 0.94f, hapticPress = true)
         MotionUtils.attachPressSpring(clearButton, pressedScale = 0.94f)
-        MotionUtils.attachPressSpring(dryRunButton)
-        MotionUtils.attachPressSpring(liveTestButton)
+        MotionUtils.attachPressSpring(dryRunButton, hapticPress = true)
+        MotionUtils.attachPressSpring(liveTestButton, hapticPress = true)
 
         codeInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -190,7 +190,7 @@ class ScriptEditorActivity : AppCompatActivity() {
         snippets.forEach { (viewId, snippet) ->
             val chip = findViewById<TextView>(viewId)
             chip.setOnClickListener {
-                Haptics.tick(this)
+                Haptics.detent(this)
                 insertSnippet(snippet)
             }
             MotionUtils.attachPressSpring(chip, pressedScale = 0.94f)

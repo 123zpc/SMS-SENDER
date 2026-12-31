@@ -434,7 +434,6 @@ class MainActivity : AppCompatActivity() {
         )
         liquidGlassNavBar.onTabSelected = { index ->
             if (!suppressTabSelectedCallback) {
-                Haptics.tick(this)
                 switchTab(index, animate = true)
             }
         }

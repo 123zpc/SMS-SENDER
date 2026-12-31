@@ -131,7 +131,7 @@ class SmsHistoryAdapter(
         )
 
         val toggleSelection = {
-            Haptics.tick(context)
+            Haptics.detent(context)
             item.isSelected = !item.isSelected
             holder.checkbox.isChecked = item.isSelected
             holder.rowRoot.setBackgroundResource(

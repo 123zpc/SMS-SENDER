@@ -131,6 +131,7 @@ class AppleLiquidGlassTabBar @JvmOverloads constructor(
     private var isPointerDown = false
     private var dragging = false
     private var dropping = false
+    private var edgeBumped = false
     private var pressedIndex = 0
     private var downX = 0f
     private var downY = 0f
@@ -548,6 +549,7 @@ class AppleLiquidGlassTabBar @JvmOverloads constructor(
                 isPointerDown = true
                 dragging = false
                 dropping = false
+                edgeBumped = false
                 downX = event.x
                 downY = event.y
                 glowAtX = event.x
@@ -560,11 +562,10 @@ class AppleLiquidGlassTabBar @JvmOverloads constructor(
                 liftSpring.springTo(1f, LIFT_SPRING, animEnabled)
                 // Tactile water-droplet flatten/widen impulse right under the fingertip.
                 jellySpring.addVelocity(1.55f, JELLY_SPRING, animEnabled)
+                Haptics.press(context)
 
                 if (pressedIndex != selected) {
                     lensSpring.springTo(pressedIndex.toFloat(), TRAVEL_SPRING, animEnabled)
-                } else {
-                    Haptics.tick(context)
                 }
                 applyVisualState()
                 scheduleFrame()
@@ -584,13 +585,21 @@ class AppleLiquidGlassTabBar @JvmOverloads constructor(
                     val overshoot = event.x - event.x.coerceIn(0f, width.toFloat())
                     val pullLimit = height * PULL_LIMIT_RATIO
                     stretchSpring.springTo(rubberBand(overshoot, pullLimit), TRACK_SPRING, animEnabled)
+                    if (abs(overshoot) > touchSlop * 0.5f) {
+                        if (!edgeBumped) {
+                            edgeBumped = true
+                            Haptics.edgeBump(context)
+                        }
+                    } else if (overshoot == 0f) {
+                        edgeBumped = false
+                    }
 
                     val pos = positionAtX(event.x)
                     lensSpring.springTo(pos, FOLLOW_SPRING, animEnabled)
                     val idx = indexAtPosition(pos)
                     if (idx != pressedIndex) {
                         pressedIndex = idx
-                        Haptics.tick(context)
+                        Haptics.detent(context)
                     }
                 }
                 scheduleFrame()
@@ -612,7 +621,6 @@ class AppleLiquidGlassTabBar @JvmOverloads constructor(
                         .coerceIn(pressedIndex - 1, pressedIndex + 1)
                         .coerceIn(0, lastIdx)
                     if (projected != pressedIndex) {
-                        Haptics.tick(context)
                         finalIndex = projected
                     }
                 }
@@ -635,6 +643,7 @@ class AppleLiquidGlassTabBar @JvmOverloads constructor(
 
                 if (commit && targetIdx != selected) {
                     selected = targetIdx
+                    Haptics.select(context)
                     onTabSelected?.invoke(targetIdx)
                 }
 

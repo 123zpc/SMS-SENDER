@@ -83,7 +83,7 @@ class ConsoleTabController(
         MotionUtils.attachPressSpring(copyButton, pressedScale = 0.94f)
         MotionUtils.attachPressSpring(exportButton, pressedScale = 0.94f)
         MotionUtils.attachPressSpring(clearLogButtonConsole, pressedScale = 0.94f)
-        MotionUtils.attachPressSpring(appendInputButton, pressedScale = 0.95f)
+        MotionUtils.attachPressSpring(appendInputButton, pressedScale = 0.95f, hapticPress = true)
     }
 
     fun onAnalyticsLoaded(total24h: Int, slotList: List<Int>, animateCharts: Boolean) {
@@ -167,7 +167,7 @@ class ConsoleTabController(
             .setTitle("清空调试日志")
             .setMessage("确定清空当前全部本地调试日志吗？此操作不可撤销。")
             .setPositiveButton("清空") { _, _ ->
-                Haptics.confirm(activity)
+                Haptics.destructive(activity)
                 EventLogStore.clear(activity)
                 renderConsole(scrollToBottom = false)
                 Toast.makeText(activity, "日志已清空", Toast.LENGTH_SHORT).show()

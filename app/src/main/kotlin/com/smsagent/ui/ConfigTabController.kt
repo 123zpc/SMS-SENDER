@@ -172,10 +172,10 @@ class ConfigTabController(
             "小米 / MIUI / HyperOS 设备默认会拦截验证码、服务提醒等通知类短信，需开启「通知类短信」权限后才能完整接收并自动转发。"
         AuroraDialogs.bindInfoButton(miuiQuickInfoBtn, "通知类短信（MIUI）") { miuiInfoMessage }
 
-        MotionUtils.attachPressSpring(forwardPrimaryActionButton)
-        MotionUtils.attachPressSpring(sendTestForwardButton)
+        MotionUtils.attachPressSpring(forwardPrimaryActionButton, hapticPress = true)
+        MotionUtils.attachPressSpring(sendTestForwardButton, hapticPress = true)
         MotionUtils.attachPressSpring(scriptPreviewCard, pressedScale = 0.985f)
-        MotionUtils.attachPressSpring(retryFailedButton)
+        MotionUtils.attachPressSpring(retryFailedButton, hapticPress = true)
         MotionUtils.attachPressSpring(openAppSettingsRow, pressedScale = 0.988f)
         MotionUtils.attachPressSpring(configAlertBanner, pressedScale = 0.98f)
 
@@ -189,7 +189,7 @@ class ConfigTabController(
         placeholderBindings.forEach { (viewId, token) ->
             val chip = activity.findViewById<TextView>(viewId)
             chip.setOnClickListener {
-                Haptics.tick(activity)
+                Haptics.detent(activity)
                 insertPlaceholder(token)
             }
             MotionUtils.attachPressSpring(chip, pressedScale = 0.94f)
