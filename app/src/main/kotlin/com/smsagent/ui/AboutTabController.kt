@@ -35,12 +35,12 @@ import com.smsagent.util.TimeFormatter
  */
 class AboutTabController(
     private val activity: AppCompatActivity,
-    private val runtimePermissionsRequestCode: Int,
     private val requestExportConfigCode: Int,
     private val requestImportConfigCode: Int,
     private val hasReceiveSmsPermission: () -> Boolean,
     private val hasReadSmsPermission: () -> Boolean,
     private val hasPostNotificationsPermission: () -> Boolean,
+    private val onRequestPermission: (String) -> Unit,
     private val onOpenAppSettings: () -> Unit,
     private val onOpenMiuiSettings: () -> Unit,
     private val onConfigImported: () -> Unit,
@@ -146,10 +146,7 @@ class AboutTabController(
         permReceiveSmsRow.setOnClickListener {
             Haptics.tick(activity)
             if (!hasReceiveSmsPermission()) {
-                activity.requestPermissions(
-                    arrayOf(Manifest.permission.RECEIVE_SMS),
-                    runtimePermissionsRequestCode,
-                )
+                onRequestPermission(Manifest.permission.RECEIVE_SMS)
             } else {
                 onOpenAppSettings()
             }
@@ -157,10 +154,7 @@ class AboutTabController(
         permReadSmsRow.setOnClickListener {
             Haptics.tick(activity)
             if (!hasReadSmsPermission()) {
-                activity.requestPermissions(
-                    arrayOf(Manifest.permission.READ_SMS),
-                    runtimePermissionsRequestCode,
-                )
+                onRequestPermission(Manifest.permission.READ_SMS)
             } else {
                 onOpenAppSettings()
             }
@@ -172,10 +166,7 @@ class AboutTabController(
             permNotificationsClickRow.setOnClickListener {
                 Haptics.tick(activity)
                 if (!hasPostNotificationsPermission()) {
-                    activity.requestPermissions(
-                        arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                        runtimePermissionsRequestCode,
-                    )
+                    onRequestPermission(Manifest.permission.POST_NOTIFICATIONS)
                 } else {
                     onOpenAppSettings()
                 }

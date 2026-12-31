@@ -118,7 +118,7 @@ object MiuiPermissionHelper {
             .setCancelable(false)
             .setPositiveButton(activity.getString(R.string.miui_notification_sms_dialog_positive)) { dialogInterface, _ ->
                 Haptics.tick(activity)
-                openMiuiPermissionEditor(activity)
+                openPermissionEditor(activity)
                 dialogInterface.dismiss()
             }
             .setNegativeButton(activity.getString(R.string.miui_notification_sms_dialog_negative)) { dialogInterface, _ ->
@@ -141,27 +141,29 @@ object MiuiPermissionHelper {
 
     /**
      * 跳转到 MIUI 专属权限管理页（精确定位到本应用）。
-     * 若跳转失败（MIUI 版本差异），则 fallback 到标准应用详情设置页。
+     * 若显式组件或隐式 Action 跳转失败（MIUI / HyperOS 版本差异），则 fallback 到标准应用详情设置页。
      */
-    private fun openMiuiPermissionEditor(activity: Activity) {
-        try {
-            val intent = Intent("miui.intent.action.APP_PERM_EDITOR").apply {
+    fun openPermissionEditor(activity: Activity): Boolean {
+        val candidates = listOf(
+            Intent("miui.intent.action.APP_PERM_EDITOR").apply {
                 setClassName(
                     "com.miui.securitycenter",
-                    "com.miui.permcenter.permissions.PermissionsEditorActivity"
+                    "com.miui.permcenter.permissions.PermissionsEditorActivity",
                 )
                 putExtra("extra_pkgname", activity.packageName)
-            }
-            activity.startActivity(intent)
-        } catch (e: Exception) {
-            // Fallback：跳转到标准的应用详情页
-            try {
-                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                    .setData(Uri.parse("package:${activity.packageName}"))
-                activity.startActivity(intent)
-            } catch (e2: Exception) {
-                // 最终兜底，什么都做不了就忽略
+            },
+            Intent("miui.intent.action.APP_PERM_EDITOR").apply {
+                setPackage("com.miui.securitycenter")
+                putExtra("extra_pkgname", activity.packageName)
+            },
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                .setData(Uri.parse("package:${activity.packageName}")),
+        )
+        for (intent in candidates) {
+            if (runCatching { activity.startActivity(intent) }.isSuccess) {
+                return true
             }
         }
+        return false
     }
 }

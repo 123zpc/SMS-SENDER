@@ -64,6 +64,7 @@ class HistoryTabController(
     private var currentSearchQuery: String = ""
     private var isAllSelected: Boolean = false
     private var hasLoadedHistory: Boolean = false
+    private var lastLoadedWithSmsPermission: Boolean = false
     private var isLoadingHistory: Boolean = false
     private var smsLoadLimit: Int = SMS_PAGE_SIZE
     private var hasMoreInboxSms: Boolean = false
@@ -175,11 +176,12 @@ class HistoryTabController(
     }
 
     fun refresh(forceReload: Boolean = true) {
-        if (!forceReload && hasLoadedHistory) {
+        val permissionChanged = hasReadSmsPermission() != lastLoadedWithSmsPermission
+        if (!forceReload && hasLoadedHistory && !permissionChanged) {
             applyHistoryFilter()
             return
         }
-        if (forceReload && currentSearchQuery.isEmpty()) {
+        if ((forceReload || permissionChanged) && currentSearchQuery.isEmpty()) {
             smsLoadLimit = SMS_PAGE_SIZE
         }
         loadHistory(limit = smsLoadLimit, silent = false)
@@ -443,6 +445,7 @@ class HistoryTabController(
                 if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
                 loadingProgress.visibility = View.GONE
                 hasLoadedHistory = true
+                lastLoadedWithSmsPermission = hasSmsPerm
                 hasMoreInboxSms = hasMore
                 allSmsItems = smsList
                 notificationItems = notifList

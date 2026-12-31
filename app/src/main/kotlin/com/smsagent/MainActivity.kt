@@ -6,12 +6,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Rect
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.provider.Settings
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -42,6 +40,7 @@ import com.smsagent.ui.MotionUtils
 import com.smsagent.ui.SystemBarHelper
 import com.smsagent.ui.ThemePreferences
 import com.smsagent.util.MiuiPermissionHelper
+import com.smsagent.util.RuntimePermissionHelper
 import com.smsagent.worker.KeepAliveWorker
 import java.util.Calendar
 import java.util.Locale
@@ -90,6 +89,7 @@ class MainActivity : AppCompatActivity() {
     private var tapDownX: Float = 0f
     private var tapDownY: Float = 0f
     private var tapDownMillis: Long = 0L
+    private var pendingPermissionRequest: RuntimePermissionHelper.PendingRequest? = null
 
     private val liveRefreshHandler = Handler(Looper.getMainLooper())
     private val logRefreshRunnable = Runnable {
@@ -136,7 +136,7 @@ class MainActivity : AppCompatActivity() {
         setupKeyboardHandling()
         setupPulseAnimators()
 
-        requestRequiredPermissionsIfNeeded()
+        requestRequiredPermissionsIfNeeded(userInitiated = false)
         KeepAliveWorker.schedule(this)
         // 刚更新完（版本号变了）：保活服务先停再启动，通知栏图标强制重新读一次
         // 新 APK 里的图标，不用手动点刷新、不用重启手机。平时走正常启动。
@@ -162,7 +162,7 @@ class MainActivity : AppCompatActivity() {
         configController = ConfigTabController(
             activity = this,
             onRefreshStatusIndicators = { refreshStatusIndicators() },
-            onRequestPermissions = { requestRequiredPermissionsIfNeeded() },
+            onRequestPermissions = { requestRequiredPermissionsIfNeeded(userInitiated = true) },
             onReloadAnalytics = { animate -> loadForwardAnalytics(animateCharts = animate) },
             onHistoryUpdated = {
                 if (currentTabIndex == TAB_HISTORY) {
@@ -180,7 +180,14 @@ class MainActivity : AppCompatActivity() {
             activity = this,
             onReloadAnalytics = { animate -> loadForwardAnalytics(animateCharts = animate) },
             onRequestReadSmsPermission = {
-                requestPermissions(arrayOf(Manifest.permission.READ_SMS), REQUEST_READ_SMS_PERMISSION_TAB)
+                requestRuntimePermissions(
+                    permissions = listOf(
+                        Manifest.permission.RECEIVE_SMS,
+                        Manifest.permission.READ_SMS,
+                    ),
+                    requestCode = REQUEST_READ_SMS_PERMISSION_TAB,
+                    userInitiated = true,
+                )
             },
         )
         consoleController = ConsoleTabController(
@@ -190,12 +197,18 @@ class MainActivity : AppCompatActivity() {
         )
         aboutController = AboutTabController(
             activity = this,
-            runtimePermissionsRequestCode = RUNTIME_PERMISSIONS_REQUEST_CODE,
             requestExportConfigCode = REQUEST_EXPORT_CONFIG,
             requestImportConfigCode = REQUEST_IMPORT_CONFIG,
             hasReceiveSmsPermission = { hasReceiveSmsPermission() },
             hasReadSmsPermission = { hasReadSmsPermission() },
             hasPostNotificationsPermission = { hasPostNotificationsPermission() },
+            onRequestPermission = { permission ->
+                requestRuntimePermissions(
+                    permissions = listOf(permission),
+                    requestCode = RUNTIME_PERMISSIONS_REQUEST_CODE,
+                    userInitiated = true,
+                )
+            },
             onOpenAppSettings = { openAppSettings() },
             onOpenMiuiSettings = { openMiuiNotificationSmsSettings() },
             onConfigImported = {
@@ -233,7 +246,7 @@ class MainActivity : AppCompatActivity() {
             Haptics.tick(this)
             when {
                 !hasReceiveSmsPermission() || !hasReadSmsPermission() || !hasPostNotificationsPermission() ->
-                    requestRequiredPermissionsIfNeeded()
+                    requestRequiredPermissionsIfNeeded(userInitiated = true)
                 !AgentStateStore.isForwardingConfigured(this) ->
                     configController.focusMissingConfig()
                 else ->
@@ -661,15 +674,31 @@ class MainActivity : AppCompatActivity() {
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        val pending = pendingPermissionRequest
+        if (pending?.requestCode == requestCode) {
+            pendingPermissionRequest = null
+        }
+        val openedSettings = RuntimePermissionHelper.handleResult(
+            activity = this,
+            pending = pending,
+            requestCode = requestCode,
+            permissions = permissions,
+            grantResults = grantResults,
+        )
         if (requestCode == RUNTIME_PERMISSIONS_REQUEST_CODE) {
             KeepAliveService.start(this)
             refreshStatusIndicators()
             refreshCurrentTab()
-            MiuiPermissionHelper.showNotificationSmsGuideIfNeeded(this)
+            if (!openedSettings) {
+                MiuiPermissionHelper.showNotificationSmsGuideIfNeeded(this)
+            }
         } else if (requestCode == REQUEST_READ_SMS_PERMISSION_TAB) {
-            historyController.onReadSmsPermissionResult(
-                grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED,
-            )
+            val readGranted = hasReadSmsPermission()
+            if (readGranted || hasReceiveSmsPermission()) {
+                KeepAliveService.start(this)
+            }
+            refreshStatusIndicators()
+            historyController.onReadSmsPermissionResult(readGranted)
         }
     }
 
@@ -698,19 +727,29 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun requestRequiredPermissionsIfNeeded() {
-        val missingPermissions = buildRequiredPermissions().filter { permission ->
-            checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED
-        }
-        if (missingPermissions.isNotEmpty()) {
-            requestPermissions(missingPermissions.toTypedArray(), RUNTIME_PERMISSIONS_REQUEST_CODE)
-        }
+    private fun requestRequiredPermissionsIfNeeded(userInitiated: Boolean = false) {
+        requestRuntimePermissions(
+            permissions = buildRequiredPermissions(),
+            requestCode = RUNTIME_PERMISSIONS_REQUEST_CODE,
+            userInitiated = userInitiated,
+        )
+    }
+
+    private fun requestRuntimePermissions(
+        permissions: List<String>,
+        requestCode: Int,
+        userInitiated: Boolean,
+    ) {
+        pendingPermissionRequest = RuntimePermissionHelper.requestOrOpenSettings(
+            activity = this,
+            permissions = permissions,
+            requestCode = requestCode,
+            userInitiated = userInitiated,
+        )
     }
 
     private fun openAppSettings() {
-        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-            .setData(Uri.parse("package:$packageName"))
-        startActivity(intent)
+        RuntimePermissionHelper.openAppPermissionSettings(this)
     }
 
     private fun openMiuiNotificationSmsSettings() {
